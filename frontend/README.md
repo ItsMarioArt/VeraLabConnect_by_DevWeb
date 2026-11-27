@@ -1,14 +1,39 @@
 # Frontend
 
-SPA de VeraLab Connect: React, Vite, React Router, TanStack Query, React Hook Form,
-Zod, React-Bootstrap y Recharts. Pruebas con Vitest y Playwright.
+SPA de VeraLab Connect: React 19, Vite, React Router, TanStack Query (refresco cada 15 s),
+React Hook Form con Zod, React-Bootstrap y Recharts. Pruebas con Vitest y Playwright.
 
-## Requisitos
-- Node.js 24 LTS (24.11 o superior)
+## Puesta en marcha
 
-## Instalación
-`npm install`
+1. Levanta el backend (ver [backend/README.md](../backend/README.md)).
+2. `npm install` y `npm run dev`.
+3. Abre **http://localhost:5173** (no `127.0.0.1`): la API solo acepta peticiones desde
+   el origen configurado en `APP_ORIGIN`.
 
-Por ahora solo está la estructura base: no hay pantallas ni scripts `dev` o `build`.
-`npm test` ejecuta Vitest. `npm run test:e2e` ejecuta Playwright, que todavía no
-tiene configuración ni pruebas.
+Vite reenvía `/api` al backend, así que frontend y API comparten origen y la cookie de
+sesión (`SameSite=Strict`) funciona. En producción, Nginx debe hacer lo mismo.
+
+## Scripts
+
+| Script | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo en el puerto 5173 |
+| `npm run build` | Compila a `dist/` |
+| `npm test` | Pruebas unitarias (Vitest) |
+| `npm run test:e2e` | Recorrido completo en Chromium con Playwright |
+
+`test:e2e` necesita `E2E_DATABASE_URL` en `backend/.env` (una base terminada en `_e2e`,
+que se reinicia en cada corrida) y levanta su propio backend (3100) y frontend (5174).
+La primera vez: `npx playwright install chromium`.
+Para guardar capturas: `CAPTURAS=<carpeta> npm run test:e2e`.
+
+## Diseño
+
+- Paleta tomada del laboratorio: porcelana (fondo), grafito (texto y barra lateral),
+  encía `#A8435A` (acción principal) y esmalte (estados en curso).
+- Tipografía única: Atkinson Hyperlegible, alojada en la app (sin CDN).
+- El avance de un pedido se muestra como una guía de colorimetría: cinco muestras con
+  forma de diente que se rellenan de porcelana a esmalte.
+- Colores de las gráficas validados para daltonismo y contraste
+  (ingresos `#1D6FA3`, costos `#C2506B`, gastos `#B88A1A`).
+- Las guardas de ruta solo ordenan la navegación; quien autoriza es siempre el servidor.
