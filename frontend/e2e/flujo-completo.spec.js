@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test';
+
+// Capturas opcionales para revisar el diseño: CAPTURAS=<carpeta> npm run test:e2e
+const captura = async (pagina, nombre) => {
+  if (process.env.CAPTURAS) await pagina.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true });
+};
+
+async function entrar(pagina, email, contrasena) {
+  await pagina.goto('/acceso');
+  await pagina.getByLabel('Correo').fill(email);
+  await pagina.getByLabel('Contraseña', { exact: true }).fill(contrasena);
+  await pagina.getByRole('button', { name: 'Entrar' }).click();
+}
+
+async function crearContrasena(pagina, temporal, nueva) {
+  await expect(pagina.getByRole('heading', { name: 'Crea tu contraseña' })).toBeVisible();
+  await pagina.getByLabel('Contraseña temporal').fill(temporal);
+  await pagina.getByLabel('Nueva contraseña', { exact: true }).fill(nueva);
+  await pagina.getByLabel('Repite la nueva contraseña').fill(nueva);
+  await pagina.getByRole('button', { name: 'Guardar contraseña' }).click();
+  await expect(pagina.getByRole('heading', { name: 'Pedidos', exact: true })).toBeVisible();
+}
+
+test('del alta de un consultorio a la entrega de su pedido y el resumen financiero', async ({ browser }) => {
+  // ---- ADMIN: primer acceso con contraseña temporal.
+  const admin = await (await browser.newContext()).newPage();
+  await entrar(admin, 'admin@e2e.mx', 'mala-contrasena');
+  await expect(admin.getByRole('alert')).toContainText('No se pudo iniciar sesión');
+  await captura(admin, '01-acceso-error');
+  await entrar(admin, 'admin@e2e.mx', 'temporal-e2e');
+  await captura(admin, '02-crear-contrasena');
+  await crearContrasena(admin, 'temporal-e2e', 'laboratorio vera 2026');
+  await captura(admin, '03-pedidos-vacio');
+
+  // ---- Alta de consultorio y de su usuario.
+  await admin.getByRole('link', { name: 'Consultorios' }).click();
+  await admin.getByRole('button', { name: 'Agregar consultorio' }).click();
+  await admin.getByLabel('Nombre').fill('Clínica Dental Sonrisa');
+  await admin.getByLabel('Responsable').fill('Dra. Paula Ríos');
+  await admin.getByRole('button', { name: 'Agregar consultorio' }).last().click();
+  await expect(admin.getByRole('cell', { name: 'Clínica Dental Sonrisa' })).toBeVisible();
+
+  await admin.getByRole('link', { name: 'Usuarios' }).click();
+  await admin.getByRole('button', { name: 'Agregar usuario' }).click();
+  const modal = admin.getByRole('dialog');
+  await modal.getByLabel('Nombre').fill('Paula Ríos');
+  await modal.getByLabel('Correo').fill('paula@sonrisa.mx');
+  await modal.getByLabel('Consultorio', { exact: true }).selectOption({ label: 'Clínica Dental Sonrisa' });
+  await modal.getByRole('button', { name: 'Agregar usuario' }).click();
+  const temporal = await admin.getByLabel('Contraseña temporal').inputValue();
+  expect(temporal).toMatch(/^[A-Za-z2-9]{12}$/);
+  await captura(admin, '04-contrasena-temporal');
+  await admin.getByRole('button', { name: 'Listo' }).click();
+
+  // ---- CONSULTORIO: crea su contraseña y envía un pedido.
+  const consultorio = await (await browser.newContext()).newPage();
+  await entrar(consultorio, 'paula@sonrisa.mx', temporal);
+  await crearContrasena(consultorio, temporal, 'sonrisa segura 2026');
+  await expect(consultorio.getByRole('link', { name: 'Movimientos' })).toHaveCount(0); // sin menú financiero
+
+  await consultorio.getByRole('link', { name: 'Nuevo pedido' }).first().click();
+  await consultorio.getByLabel('Tipo de trabajo').selectOption({ label: 'Corona de zirconia' });
+  await consultorio.getByLabel('Paciente').fill('Mario López');
+  await consultorio.getByLabel('Piezas').fill('11, 21');
+  await consultorio.getByLabel('Color').fill('A2');
+  await consultorio.getByLabel('Indicaciones').fill('Margen subgingival. Entregar con modelo.');
+  await consultorio.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(consultorio.getByRole('heading', { name: 'Mario López' })).toBeVisible();
+  await expect(consultorio.getByText('Costo de producción')).toHaveCount(0);
+  await captura(consultorio, '05-pedido-consultorio');
+
+  // ---- ADMIN: ve el aviso, asigna precios y avanza hasta entregar.
+  await admin.getByRole('link', { name: 'Pedidos', exact: true }).click();
+  await admin.getByRole('cell', { name: 'Mario López' }).click();
+  await admin.getByLabel('Precio de venta').fill('2450.50');
+  await admin.getByLabel('Costo de producción').fill('900');
+  await admin.getByRole('button', { name: 'Guardar precios' }).click();
+  await expect(admin.getByRole('button', { name: 'Precios guardados' })).toBeVisible();
+
+  for (const paso of ['En diseño', 'En fabricación', 'Terminado']) {
+    await admin.getByLabel('Mover a').selectOption({ label: paso });
+    await admin.getByRole('button', { name: `Mover a ${paso}` }).click();
+    await expect(admin.getByRole('listitem').filter({ has: admin.getByText(paso, { exact: true }) }).first()).toBeVisible();
+  }
+  await captura(admin, '06-pedido-terminado');
+  await admin.getByRole('button', { name: 'Registrar entrega' }).click();
+  await expect(admin.getByText('Pedido VL-')).toBeVisible();
+  await expect(admin.getByLabel('Mover a')).toHaveCount(0);
+
+  // ---- El consultorio ve el pedido entregado y su aviso (polling o recarga).
+  await consultorio.reload();
+  await expect(consultorio.getByText('Entregado').first()).toBeVisible();
+  await consultorio.getByRole('button', { name: /Avisos/ }).click();
+  await expect(consultorio.getByText(/pasó a Entregado/)).toBeVisible();
+  await captura(consultorio, '07-avisos-consultorio');
+
+  // ---- El resumen refleja el ingreso y el costo.
+  await admin.getByRole('link', { name: 'Resumen' }).click();
+  await expect(admin.getByText('$2,450.50').first()).toBeVisible();
+  await expect(admin.getByText('$1,550.50')).toBeVisible(); // utilidad
+  await captura(admin, '08-resumen');
+
+  await admin.getByRole('link', { name: 'Movimientos' }).click();
+  await expect(admin.getByRole('cell', { name: /Venta del pedido VL-/ })).toBeVisible();
+  await captura(admin, '09-movimientos');
+
+  await admin.getByRole('link', { name: 'Pedidos', exact: true }).click();
+  await captura(admin, '10-pedidos-lista');
+});
+
+test('el consultorio no puede abrir pantallas de ADMIN aunque escriba la ruta', async ({ page }) => {
+  // Reutiliza la cuenta creada en la prueba anterior.
+  await entrar(page, 'paula@sonrisa.mx', 'sonrisa segura 2026');
+  await expect(page.getByRole('heading', { name: 'Pedidos', exact: true })).toBeVisible();
+  for (const ruta of ['/dashboard', '/movimientos', '/usuarios']) {
+    await page.goto(ruta);
+    await expect(page).toHaveURL(/\/pedidos$/);
+  }
+});

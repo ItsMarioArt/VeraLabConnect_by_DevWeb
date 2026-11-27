@@ -14,3 +14,7 @@ backups/
 .claude/settings.local.json
 # Cliente generado por Prisma
 backend/src/generated/
+
+# Resultados de Playwright
+frontend/test-results/
+frontend/playwright-report/
