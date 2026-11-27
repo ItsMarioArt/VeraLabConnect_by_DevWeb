@@ -5,6 +5,9 @@ import { config } from './config.js';
 import { logger } from './logger.js';
 import { cargarSesion, verificarOrigen } from './auth/middleware.js';
 import { rutasAuth } from './auth/rutas.js';
+import { rutasCategorias, rutasTiposProtesis } from './admin/catalogos.js';
+import { rutasConsultorios } from './admin/consultorios.js';
+import { rutasUsuarios } from './admin/usuarios.js';
 import { manejadorErrores, rutaNoEncontrada } from './lib/errores.js';
 
 /**
@@ -48,6 +51,10 @@ export function crearApp({ limiteLoginPorIp = 10, limiteGeneralPorMinuto = 300 }
 
   api.get('/salud', (req, res) => res.json({ ok: true }));
   api.use('/auth', rutasAuth({ limiteLoginPorIp }));
+  api.use('/consultorios', rutasConsultorios);
+  api.use('/usuarios', rutasUsuarios);
+  api.use('/tipos-protesis', rutasTiposProtesis);
+  api.use('/categorias-movimiento', rutasCategorias);
 
   api.use(rutaNoEncontrada);
   app.use('/api', api);
