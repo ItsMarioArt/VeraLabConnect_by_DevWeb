@@ -12,3 +12,5 @@ backups/
 *.dump
 .DS_Store
 .claude/settings.local.json
+# Cliente generado por Prisma
+backend/src/generated/
