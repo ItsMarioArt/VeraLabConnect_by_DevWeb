@@ -1,0 +1,7 @@
+# Progreso
+
+## Hecho
+
+## Pendiente
+
+## Decisiones
