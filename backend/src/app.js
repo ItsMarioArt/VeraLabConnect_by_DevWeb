@@ -8,6 +8,7 @@ import { rutasAuth } from './auth/rutas.js';
 import { rutasCategorias, rutasTiposProtesis } from './admin/catalogos.js';
 import { rutasConsultorios } from './admin/consultorios.js';
 import { rutasUsuarios } from './admin/usuarios.js';
+import { rutasDashboard, rutasMovimientos } from './finanzas/rutas.js';
 import { rutasNotificaciones } from './notificaciones/rutas.js';
 import { rutasPedidos } from './pedidos/rutas.js';
 import { manejadorErrores, rutaNoEncontrada } from './lib/errores.js';
@@ -59,6 +60,8 @@ export function crearApp({ limiteLoginPorIp = 10, limiteGeneralPorMinuto = 300 }
   api.use('/categorias-movimiento', rutasCategorias);
   api.use('/pedidos', rutasPedidos);
   api.use('/notificaciones', rutasNotificaciones);
+  api.use('/movimientos', rutasMovimientos);
+  api.use('/dashboard', rutasDashboard);
 
   api.use(rutaNoEncontrada);
   app.use('/api', api);
