@@ -23,7 +23,7 @@ import {
   piezasDeTexto,
 } from './esquemas.js';
 import { cambiarEstado, folio } from './estados.js';
-import { aFechaBD, deFechaBD, detalleSegunTipo, diasLlenos, exigirCupo, exigirFechaValida } from './reglas.js';
+import { aFechaBD, deFechaBD, detalleSegunTipo, diasLlenos, exigirCupo, exigirFechaValida, feriadosEntre, piezasOTotal } from './reglas.js';
 
 const incluirResumen = {
   estado: { select: { clave: true, nombre: true } },
@@ -89,6 +89,7 @@ rutasPedidos.get('/agenda', async (req, res) => {
     minima: primeraFechaEntrega(diaLocal(ingreso)),
     limite_por_dia: config.ENTREGAS_POR_DIA,
     llenos: await diasLlenos(f.desde, f.hasta, f.pedido_id),
+    feriados: feriadosEntre(f.desde, f.hasta),
   });
 });
 
@@ -102,7 +103,7 @@ rutasPedidos.post('/', async (req, res) => {
     consultorio_id = c.id;
   }
   const tipo = await tipoActivo(datos.tipo_protesis_id);
-  const detalle = detalleSegunTipo(tipo, datos);
+  const detalle = { ...detalleSegunTipo(tipo, datos), ...piezasOTotal(datos) };
   exigirFechaValida(datos.fecha_entrega_solicitada, diaLocal());
   const { consultorio_id: _ignorado, tipo_protesis_id, fecha_entrega_solicitada, ...campos } = datos; // eslint-disable-line no-unused-vars
 
@@ -176,6 +177,9 @@ rutasPedidos.patch('/:id', async (req, res) => {
   if ('tipo_protesis_id' in datos || 'color' in datos || 'material' in datos) {
     const tipo = datos.tipo_protesis_id ? await tipoActivo(datos.tipo_protesis_id) : actual.tipo_protesis;
     Object.assign(cambios, detalleSegunTipo(tipo, { color: actual.color, material: actual.material, ...datos }));
+  }
+  if ('piezas' in datos || 'arcada_total' in datos) {
+    Object.assign(cambios, piezasOTotal({ piezas: actual.piezas, arcada_total: actual.arcada_total, ...datos }));
   }
   // La fecha solo se revisa si cambia; los días bloqueados se cuentan desde el ingreso.
   const nuevaFecha = datos.fecha_entrega_solicitada !== deFechaBD(actual.fecha_entrega_solicitada) ? datos.fecha_entrega_solicitada : undefined;

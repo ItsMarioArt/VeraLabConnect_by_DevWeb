@@ -19,6 +19,12 @@ enum rol_usuario {
   CONSULTORIO
 }
 
+enum arcada {
+  SUPERIOR
+  INFERIOR
+  AMBAS
+}
+
 enum tipo_movimiento {
   INGRESO
   COSTO_PRODUCCION
@@ -121,6 +127,8 @@ model pedidos {
   estado_id                Int
   paciente                 String    @db.VarChar(150)
   piezas                   String?   @db.VarChar(100)
+  // Prótesis total: qué arcada. Si tiene valor, el pedido no lleva piezas.
+  arcada_total             arcada?
   color                    String?   @db.VarChar(50)
   material                 String?   @db.VarChar(100)
   indicaciones             String?   @db.Text

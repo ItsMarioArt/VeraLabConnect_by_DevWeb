@@ -26,13 +26,46 @@ export function finDelDia(fecha) {
 /** Fecha "AAAA-MM-DD" de un instante en la zona del negocio. */
 export const diaLocal = (instante = new Date()) => formatoDia.format(instante);
 
-// ---- Días hábiles (lunes a viernes) sobre fechas "AAAA-MM-DD". No considera feriados.
+// ---- Días hábiles sobre fechas "AAAA-MM-DD": lunes a viernes que no son feriado oficial.
 const mediodia = (fecha) => new Date(`${fecha}T12:00:00Z`);
+const dosDigitos = (n) => String(n).padStart(2, '0');
 
-export function esDiaHabil(fecha) {
-  const dia = mediodia(fecha).getUTCDay();
-  return dia !== 0 && dia !== 6;
+/** n-ésimo lunes del mes (n = 1 es el primero). */
+function lunesDelMes(anio, mes, n) {
+  const primero = new Date(Date.UTC(anio, mes - 1, 1, 12)).getUTCDay();
+  const dia = 1 + ((8 - primero) % 7) + 7 * (n - 1);
+  return `${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`;
 }
+
+/**
+ * Días de descanso obligatorio de la Ley Federal del Trabajo (art. 74). No incluye el día de
+ * elecciones, que fija cada ley electoral, ni los tradicionales que no son oficiales.
+ */
+export function feriadosDelAnio(anio) {
+  const lista = [
+    [`${anio}-01-01`, 'Año Nuevo'],
+    [lunesDelMes(anio, 2, 1), 'Día de la Constitución'],
+    [lunesDelMes(anio, 3, 3), 'Natalicio de Benito Juárez'],
+    [`${anio}-05-01`, 'Día del Trabajo'],
+    [`${anio}-09-16`, 'Día de la Independencia'],
+    [lunesDelMes(anio, 11, 3), 'Día de la Revolución'],
+    [`${anio}-12-25`, 'Navidad'],
+  ];
+  // Cada seis años, con el cambio de gobierno federal (2024, 2030, 2036…).
+  if (anio >= 2024 && (anio - 2024) % 6 === 0) lista.push([`${anio}-10-01`, 'Transmisión del Poder Ejecutivo Federal']);
+  return new Map(lista);
+}
+
+const cacheFeriados = new Map();
+/** Nombre del feriado oficial de esa fecha, o null. */
+export function feriadoEn(fecha) {
+  const anio = Number(fecha.slice(0, 4));
+  if (!cacheFeriados.has(anio)) cacheFeriados.set(anio, feriadosDelAnio(anio));
+  return cacheFeriados.get(anio).get(fecha) ?? null;
+}
+
+export const esFinDeSemana = (fecha) => [0, 6].includes(mediodia(fecha).getUTCDay());
+export const esDiaHabil = (fecha) => !esFinDeSemana(fecha) && !feriadoEn(fecha);
 
 export function sumarDias(fecha, n) {
   const d = mediodia(fecha);

@@ -17,7 +17,7 @@ borra nada en cascada, las bajas son lógicas (`activo = false`).
 | `sesiones` | Sesiones abiertas | Solo guarda el SHA-256 del token (`token_hash`). `ultimo_uso` para la inactividad, `expira_en` para el límite absoluto, `revocada_en` para el logout |
 | `tipos_protesis` | Catálogo de trabajos | Lo administra el ADMIN. `requiere_color` dice si el pedido lleva color; `materiales` (JSON, lista de textos) son los que se ofrecen |
 | `estados_pedido` | Catálogo fijo de 6 estados | `clave` es lo que usa el código; `es_final` marca ENTREGADO y CANCELADO |
-| `pedidos` | Pedido de un consultorio | `precio_venta` y `costo_produccion` los asigna el ADMIN; CHECK de no negativos. `piezas` guarda dientes FDI como "11, 21"; `color` es uno de los 10 tonos VITA o NULL; `material` sale de la lista del tipo. Índice en `fecha_entrega_solicitada` para el cupo diario |
+| `pedidos` | Pedido de un consultorio | `precio_venta` y `costo_produccion` los asigna el ADMIN; CHECK de no negativos. `piezas` guarda dientes FDI como "11, 21"; `arcada_total` (SUPERIOR, INFERIOR, AMBAS) marca prótesis total y entonces `piezas` es NULL (CHECK `pedidos_total_sin_piezas_chk`); `color` es uno de los 16 tonos VITA o NULL; `material` sale de la lista del tipo. Índice en `fecha_entrega_solicitada` para el cupo diario |
 | `pedido_historial_estados` | Cada cambio de estado | Solo inserción. Guarda estado anterior, nuevo, usuario y comentario |
 | `pedido_archivos` | Archivos del pedido en S3 | `s3_key` único. `confirmado_en` vacío hasta que termina la subida. `comentario` opcional (500) sobre qué muestra el archivo |
 | `categorias_movimiento` | Clasifica movimientos | `es_sistema` marca las dos que usa la entrega |

@@ -3,7 +3,7 @@
 import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { ErrorApp } from '../lib/errores.js';
-import { esDiaHabil, primeraFechaEntrega } from '../lib/fechas.js';
+import { esFinDeSemana, feriadoEn, primeraFechaEntrega, sumarDias } from '../lib/fechas.js';
 
 const errorDeCampos = (detalles) => new ErrorApp(400, 'VALIDACION', Object.values(detalles)[0][0], detalles);
 const fechaLarga = new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
@@ -29,10 +29,22 @@ export function detalleSegunTipo(tipo, { color, material }) {
   return { color: tipo.requiere_color ? color : null, material: lista.length ? material : null };
 }
 
+/**
+ * O se eligen dientes o es prótesis total (con su arcada); nunca ninguno de los dos.
+ * Si llegan ambos, gana la prótesis total y las piezas quedan vacías.
+ */
+export function piezasOTotal({ piezas, arcada_total }) {
+  if (arcada_total) return { piezas: null, arcada_total };
+  if (!piezas) throw errorDeCampos({ piezas: ['Elige los dientes del trabajo o marca prótesis total.'] });
+  return { piezas, arcada_total: null };
+}
+
 /** Entrega solo en día hábil y después de los tres días hábiles que siguen al ingreso. */
 export function exigirFechaValida(fecha, diaIngreso) {
   const campo = 'fecha_entrega_solicitada';
-  if (!esDiaHabil(fecha)) throw errorDeCampos({ [campo]: ['No hay entregas en sábado ni domingo.'] });
+  if (esFinDeSemana(fecha)) throw errorDeCampos({ [campo]: ['No hay entregas en sábado ni domingo.'] });
+  const feriado = feriadoEn(fecha);
+  if (feriado) throw errorDeCampos({ [campo]: [`El ${textoFecha(fecha)} es feriado (${feriado}); no hay entregas.`] });
   const minima = primeraFechaEntrega(diaIngreso);
   if (fecha < minima) throw errorDeCampos({ [campo]: [`La primera fecha de entrega posible es el ${textoFecha(minima)}.`] });
 }
@@ -64,4 +76,14 @@ export async function diasLlenos(desde, hasta, excluirId) {
     _count: { _all: true },
   });
   return filas.filter((f) => f._count._all >= config.ENTREGAS_POR_DIA).map((f) => deFechaBD(f.fecha_entrega_solicitada)).sort();
+}
+
+/** Feriados oficiales del rango, con su nombre. */
+export function feriadosEntre(desde, hasta) {
+  const lista = [];
+  for (let d = desde; d <= hasta; d = sumarDias(d, 1)) {
+    const nombre = feriadoEn(d);
+    if (nombre) lista.push({ fecha: d, nombre });
+  }
+  return lista;
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/db.js';
-import { diaLocal, esDiaHabil, primeraFechaEntrega, sumarDias, sumarDiasHabiles } from '../src/lib/fechas.js';
+import { diaLocal, esDiaHabil, esFinDeSemana, feriadoEn, primeraFechaEntrega, sumarDias, sumarDiasHabiles } from '../src/lib/fechas.js';
 import { datosPedido, limpiarBD, sesionDe } from './utilidades.js';
 
 const s3 = vi.hoisted(() => ({ tamanos: new Map() }));
@@ -51,6 +51,19 @@ describe('días hábiles', () => {
     expect(primeraFechaEntrega('2026-12-06')).toBe('2026-12-10'); // domingo → jueves
   });
 
+  it('los feriados oficiales no son hábiles ni cuentan entre los días bloqueados', () => {
+    expect(['2026-01-01', '2026-02-02', '2026-03-16', '2026-05-01', '2026-09-16', '2026-11-16', '2026-12-25'].map(feriadoEn)).toEqual([
+      'Año Nuevo', 'Día de la Constitución', 'Natalicio de Benito Juárez', 'Día del Trabajo', 'Día de la Independencia', 'Día de la Revolución', 'Navidad',
+    ]);
+    expect(feriadoEn('2027-02-01')).toBe('Día de la Constitución'); // el primer lunes cae en día 1
+    expect(feriadoEn('2030-10-01')).toBe('Transmisión del Poder Ejecutivo Federal');
+    expect(feriadoEn('2026-10-01')).toBeNull();
+    expect(feriadoEn('2026-12-12')).toBeNull(); // tradicional, no oficial
+    expect(primeraFechaEntrega('2026-12-21')).toBe('2026-12-28'); // el viernes 25 es Navidad
+    expect(primeraFechaEntrega('2026-12-22')).toBe('2026-12-29'); // la Navidad no cuenta como bloqueado
+    expect(primeraFechaEntrega('2026-11-11')).toBe('2026-11-18'); // ni el Día de la Revolución
+  });
+
   it('sábado y domingo no son hábiles', () => {
     expect(['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'].map(esDiaHabil)).toEqual([true, false, false, true]);
   });
@@ -63,7 +76,9 @@ describe('color y material según el tipo de trabajo', () => {
     expect(sinColor.status).toBe(400);
     expect(sinColor.body.error.detalles.color).toBeDefined();
     expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { color: 'Z9' }))).status).toBe(400);
-    expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { color: 'A3.5' }))).body.pedido.color).toBe('A3.5');
+    for (const color of ['A3.5', 'B4', 'C1', 'C4', 'D3', 'D4']) {
+      expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { color }))).body.pedido.color).toBe(color);
+    }
   });
 
   it('un tipo sin color guarda el color vacío aunque llegue uno', async () => {
@@ -92,7 +107,6 @@ describe('color y material según el tipo de trabajo', () => {
   it('las piezas son dientes FDI, sin repetir y en orden', async () => {
     const { a, corona } = await escenario();
     expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { piezas: [21, 11, 11, 48] }))).body.pedido.piezas).toEqual([11, 21, 48]);
-    expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { piezas: [] }))).body.pedido.piezas).toEqual([]);
     for (const piezas of [[19], [50], [10], ['11']]) {
       expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { piezas }))).status).toBe(400);
     }
@@ -107,6 +121,41 @@ describe('color y material según el tipo de trabajo', () => {
     const vistos = (await a.c.get('/api/tipos-protesis')).body.tipos.find((t) => t.id === corona.id);
     expect(vistos).toMatchObject({ requiere_color: false, materiales: ['Zirconia', 'PMMA'] });
     expect((await a.c.patch(ruta).send({ materiales: [] })).status).toBe(403);
+  });
+});
+
+describe('prótesis total', () => {
+  it('lleva arcada y no piezas; sin una ni otra se rechaza', async () => {
+    const { a, corona } = await escenario();
+    const total = await a.c.post('/api/pedidos').send(datosPedido(corona, { piezas: undefined, arcada_total: 'SUPERIOR' }));
+    expect(total.status).toBe(201);
+    expect(total.body.pedido).toMatchObject({ arcada_total: 'SUPERIOR', piezas: [] });
+
+    const conAmbos = await a.c.post('/api/pedidos').send(datosPedido(corona, { arcada_total: 'AMBAS' }));
+    expect(conAmbos.body.pedido).toMatchObject({ arcada_total: 'AMBAS', piezas: [] });
+
+    for (const extra of [{ piezas: [] }, { piezas: undefined }, { piezas: [], arcada_total: null }]) {
+      const nada = await a.c.post('/api/pedidos').send(datosPedido(corona, extra));
+      expect(nada.status).toBe(400);
+      expect(nada.body.error.detalles.piezas).toEqual(['Elige los dientes del trabajo o marca prótesis total.']);
+    }
+    expect((await a.c.post('/api/pedidos').send(datosPedido(corona, { arcada_total: 'MEDIA' }))).status).toBe(400);
+  });
+
+  it('al editar se cambia de dientes a total y de vuelta', async () => {
+    const { a, corona } = await escenario();
+    const p = (await a.c.post('/api/pedidos').send(datosPedido(corona))).body.pedido;
+    const ruta = `/api/pedidos/${p.id}`;
+    expect((await a.c.patch(ruta).send({ arcada_total: 'INFERIOR' })).body.pedido).toMatchObject({ arcada_total: 'INFERIOR', piezas: [] });
+    expect((await a.c.patch(ruta).send({ paciente: 'Otro nombre' })).body.pedido.arcada_total).toBe('INFERIOR');
+    expect((await a.c.patch(ruta).send({ arcada_total: null })).status).toBe(400); // quedaría sin nada
+    expect((await a.c.patch(ruta).send({ arcada_total: null, piezas: [36] })).body.pedido).toMatchObject({ arcada_total: null, piezas: [36] });
+  });
+
+  it('la BD no admite piezas y arcada a la vez aunque se salte la API', async () => {
+    const { a, corona } = await escenario();
+    const p = (await a.c.post('/api/pedidos').send(datosPedido(corona))).body.pedido;
+    await expect(prisma.pedidos.update({ where: { id: p.id }, data: { arcada_total: 'AMBAS' } })).rejects.toThrow();
   });
 });
 
@@ -126,6 +175,16 @@ describe('fecha de entrega', () => {
     expect((await enviar(finDeSemana)).body.error.detalles.fecha_entrega_solicitada).toEqual(['No hay entregas en sábado ni domingo.']);
 
     expect((await enviar(PRIMERA())).status).toBe(201);
+  });
+
+  it('un feriado oficial no se puede elegir', async () => {
+    const { a, corona } = await escenario();
+    // El próximo 25 de diciembre que no caiga en fin de semana y esté después de la primera fecha.
+    let anio = Number(PRIMERA().slice(0, 4));
+    while (`${anio}-12-25` < PRIMERA() || esFinDeSemana(`${anio}-12-25`)) anio++;
+    const res = await a.c.post('/api/pedidos').send(datosPedido(corona, { fecha_entrega_solicitada: `${anio}-12-25` }));
+    expect(res.status).toBe(400);
+    expect(res.body.error.detalles.fecha_entrega_solicitada[0]).toMatch(/es feriado \(Navidad\)/);
   });
 
   it('cada día admite 20 entregas; los cancelados no cuentan', async () => {
@@ -172,7 +231,8 @@ describe('agenda de entregas', () => {
     const desde = diaLocal();
     const hasta = sumarDias(desde, 40);
 
-    expect((await b.c.get('/api/pedidos/agenda').query({ desde, hasta })).body).toEqual({ minima: dia, limite_por_dia: 20, llenos: [dia] });
+    expect((await b.c.get('/api/pedidos/agenda').query({ desde, hasta })).body).toMatchObject({ minima: dia, limite_por_dia: 20, llenos: [dia] });
+    expect((await b.c.get('/api/pedidos/agenda').query({ desde: '2026-12-01', hasta: '2026-12-31' })).body.feriados).toEqual([{ fecha: '2026-12-25', nombre: 'Navidad' }]);
     expect((await b.c.get('/api/pedidos/agenda').query({ desde: hasta, hasta: desde })).status).toBe(400);
   });
 

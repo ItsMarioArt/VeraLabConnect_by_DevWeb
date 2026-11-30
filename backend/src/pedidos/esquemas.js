@@ -6,8 +6,9 @@ const texto = (max) => z.string().trim().max(max).nullish().transform((v) => v |
 
 // Dientes permanentes en numeración FDI: cuadrante (1 a 4) y posición (1 a 8).
 export const DIENTES = [1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4, 5, 6, 7, 8].map((p) => c * 10 + p));
-// Guía VITA clásica: los diez tonos que maneja el laboratorio.
-export const COLORES = ['A1', 'A2', 'A3', 'A3.5', 'A4', 'B1', 'B2', 'B3', 'C2', 'D2'];
+// Guía VITA clásica completa: 16 tonos.
+export const COLORES = ['A1', 'A2', 'A3', 'A3.5', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'D2', 'D3', 'D4'];
+export const ARCADAS = ['SUPERIOR', 'INFERIOR', 'AMBAS'];
 
 // Se guardan como texto "11, 21" (de menor a mayor y sin repetir) en pedidos.piezas.
 const piezas = z
@@ -23,6 +24,8 @@ const campos = {
   tipo_protesis_id: z.number().int().positive(),
   paciente: z.string().trim().min(2).max(150),
   piezas,
+  // Prótesis total: arcada en lugar de piezas (reglas.js decide cuál de los dos queda).
+  arcada_total: z.enum(ARCADAS, 'Elige superior, inferior o ambas.').nullish(),
   // Color y material se validan contra el tipo de prótesis (reglas.js).
   color: z.enum(COLORES, 'Elige un color de la guía.').nullish(),
   material: texto(100),
