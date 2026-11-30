@@ -13,9 +13,12 @@ Al 27-nov-2026, cada bloque en su rama `feature/*`, apiladas en este orden y sin
 7. `feature/frontend`: todas las pantallas, pruebas unitarias y recorrido e2e con Playwright.
    Después (30-nov): paleta azul, conexión a MySQL tras reinicio, y archivos de referencia
    (fotos y video, cada uno con comentario) desde el alta del pedido.
+8. `feature/reglas-pedido` (30-nov): piezas con odontograma FDI, color de una lista de 10
+   según el tipo, material según el tipo, calendario de entrega con días hábiles y cupo de
+   20 por día, y límite de archivos por pedido (5 imágenes, 1 video, 3 más).
 
-Pruebas: 84 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
-entre consultorios en cada endpoint con autorización), 7 unitarias del frontend y 2 e2e.
+Pruebas: 101 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
+entre consultorios en cada endpoint con autorización), 11 unitarias del frontend y 2 e2e.
 El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3-falso.js`).
 
 ## Pendiente
@@ -65,3 +68,22 @@ El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3
   3.7:1 (WCAG AA pide 4.5:1 para texto normal); si se requiere AA, usar `#3A7799` en botones.
 - **Conexión a MySQL:** `allowPublicKeyRetrieval` solo en loopback, para que la app conecte
   después de reiniciar MySQL (caching_sha2_password sin TLS).
+- **Tipos de prótesis (30-nov, aprobado por el usuario):** columnas nuevas
+  `tipos_protesis.requiere_color` y `tipos_protesis.materiales` (JSON), migración
+  `tipos_color_materiales_y_agenda`. Sin tablas nuevas: siguen siendo 12. La siembra da a
+  cada tipo base su color y materiales, y agrega Guarda oclusal y Modelo de estudio (sin
+  color). El ADMIN los cambia en Catálogos → Configurar.
+- **Piezas:** dientes permanentes FDI (11 a 48) elegidos en un odontograma. La API recibe y
+  devuelve un arreglo; la columna sigue siendo texto ("11, 21").
+- **Color:** guía VITA A1, A2, A3, A3.5, A4, B1, B2, B3, C2, D2. Obligatorio si el tipo lo
+  pide; si no, se guarda vacío aunque llegue uno.
+- **Fecha de entrega:** obligatoria. Solo de lunes a viernes, y después de los 3 días
+  hábiles que siguen al ingreso (pedido del lunes → primera fecha el viernes). No considera
+  feriados. Al editar, los días se cuentan desde el ingreso del pedido.
+- **Cupo de entregas:** 20 por día (`ENTREGAS_POR_DIA`), sin contar cancelados. Para que dos
+  pedidos simultáneos no rebasen el cupo, toda reserva de fecha toma primero un candado
+  (`FOR UPDATE` sobre la fila RECIBIDO de `estados_pedido`). La agenda solo dice qué días
+  están llenos, no cuántos pedidos tiene cada día ni de quién.
+- **Límite de archivos por pedido:** 5 imágenes, 1 video y 3 de lo demás (radiografías,
+  escaneos STL, PDF, ZIP), contando los que se agreguen después. Se hace cumplir al confirmar
+  la subida, con la fila del pedido bloqueada; quitar un archivo libera su lugar.

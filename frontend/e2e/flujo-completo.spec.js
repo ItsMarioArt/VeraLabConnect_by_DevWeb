@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Capturas opcionales para revisar el diseño: CAPTURAS=<carpeta> npm run test:e2e
 const captura = async (pagina, nombre) => {
-  if (process.env.CAPTURAS) await pagina.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true });
+  if (process.env.CAPTURAS) await pagina.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true, animations: 'disabled' });
 };
 
 // PNG de 1×1 píxel: basta para que el navegador muestre la miniatura.
@@ -55,6 +55,15 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await captura(admin, '04-contrasena-temporal');
   await admin.getByRole('button', { name: 'Listo' }).click();
 
+  // ---- Catálogo: cada tipo dice si pide color y qué materiales ofrece.
+  await admin.getByRole('link', { name: 'Catálogos' }).click();
+  await admin.getByRole('row', { name: /Modelo de estudio/ }).getByRole('button', { name: 'Configurar' }).click();
+  const configurar = admin.getByRole('dialog');
+  await expect(configurar.getByLabel('Pide color (guía VITA)')).not.toBeChecked();
+  await expect(configurar.getByLabel('Materiales')).toHaveValue('Yeso tipo III\nYeso tipo IV\nImpresión 3D');
+  await captura(admin, '04b-configurar-tipo');
+  await configurar.getByRole('button', { name: 'Cancelar' }).click();
+
   // ---- CONSULTORIO: crea su contraseña y envía un pedido.
   const consultorio = await (await browser.newContext()).newPage();
   await entrar(consultorio, 'paula@sonrisa.mx', temporal);
@@ -62,11 +71,26 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await expect(consultorio.getByRole('link', { name: 'Movimientos' })).toHaveCount(0); // sin menú financiero
 
   await consultorio.getByRole('link', { name: 'Nuevo pedido' }).first().click();
+  // Una guarda no lleva color; la corona sí, y cada tipo ofrece sus materiales.
+  await consultorio.getByLabel('Tipo de trabajo').selectOption({ label: 'Guarda oclusal' });
+  await expect(consultorio.getByLabel('Material')).toBeVisible();
+  await expect(consultorio.getByLabel('Color', { exact: true })).toHaveCount(0);
   await consultorio.getByLabel('Tipo de trabajo').selectOption({ label: 'Corona de zirconia' });
   await consultorio.getByLabel('Paciente').fill('Mario López');
-  await consultorio.getByLabel('Piezas').fill('11, 21');
-  await consultorio.getByLabel('Color').fill('A2');
+  await consultorio.getByRole('button', { name: 'Diente 11' }).click();
+  await consultorio.getByRole('button', { name: 'Diente 21' }).click();
+  await expect(consultorio.getByText('Elegidos: 11, 21.')).toBeVisible();
+  await consultorio.getByLabel('Color', { exact: true }).selectOption('A2');
+  await consultorio.getByLabel('Material').selectOption('Zirconia multicapa');
   await consultorio.getByLabel('Indicaciones').fill('Margen subgingival. Entregar con modelo.');
+
+  // Sin fecha no se envía; en el calendario los fines de semana no se pueden elegir.
+  await consultorio.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(consultorio.getByText('Elige la fecha de entrega.')).toBeVisible();
+  const calendario = consultorio.getByRole('group', { name: 'Entrega solicitada' });
+  await expect(calendario.getByRole('button', { name: /^sábado/ }).first()).toBeDisabled();
+  await calendario.locator('button.dia:not([disabled])').first().click();
+  await expect(calendario.getByText(/^Entrega el/)).toBeVisible();
 
   // Archivos de referencia con su comentario, enviados junto con el pedido.
   await consultorio.getByLabel('Elegir archivos').setInputFiles([
@@ -91,8 +115,20 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await expect(archivos.getByText('Color de referencia en los centrales.')).toBeVisible();
   await expect(archivos.getByText('habla.mp4')).toBeVisible();
   await expect(archivos.getByText('sobra.pdf')).toHaveCount(0);
+  const datos = consultorio.getByRole('region', { name: 'Datos del trabajo' });
+  await expect(datos.getByText('11, 21')).toBeVisible();
+  await expect(datos.getByText('Zirconia multicapa')).toBeVisible();
   await expect(consultorio.getByText('Costo de producción')).toHaveCount(0);
   await captura(consultorio, '05-pedido-consultorio');
+
+  // Al editar, el formulario trae piezas, material y fecha; agregar un diente se guarda.
+  await consultorio.getByRole('button', { name: 'Editar pedido' }).click();
+  await expect(consultorio.getByRole('button', { name: 'Diente 11' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(consultorio.getByLabel('Material')).toHaveValue('Zirconia multicapa');
+  await expect(consultorio.getByRole('group', { name: 'Entrega solicitada' }).getByText(/^Entrega el/)).toBeVisible();
+  await consultorio.getByRole('button', { name: 'Diente 12' }).click();
+  await consultorio.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(datos.getByText('11, 12, 21')).toBeVisible();
 
   // ---- ADMIN: ve el aviso, asigna precios y avanza hasta entregar.
   await admin.getByRole('link', { name: 'Pedidos', exact: true }).click();
