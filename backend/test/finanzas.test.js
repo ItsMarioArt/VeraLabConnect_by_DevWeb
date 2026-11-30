@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../src/db.js';
 import { inicioDelDia } from '../src/lib/fechas.js';
-import { limpiarBD, sesionDe } from './utilidades.js';
+import { datosPedido, limpiarBD, sesionDe } from './utilidades.js';
 
 beforeEach(limpiarBD);
 afterAll(() => prisma.$disconnect());
@@ -11,7 +11,7 @@ const categoria = (nombre) => prisma.categorias_movimiento.findUnique({ where: {
 /** Pedido entregado con sus dos movimientos, fechados en el día local indicado. */
 async function pedidoEntregado(admin, consultorio, { precio, costo, dia }) {
   const tipo = await prisma.tipos_protesis.findFirst();
-  const p = (await admin.post('/api/pedidos').send({ tipo_protesis_id: tipo.id, paciente: 'Paciente', consultorio_id: consultorio.id })).body.pedido;
+  const p = (await admin.post('/api/pedidos').send(datosPedido(tipo, { paciente: 'Paciente', consultorio_id: consultorio.id }))).body.pedido;
   await admin.patch(`/api/pedidos/${p.id}/precios`).send({ precio_venta: precio, costo_produccion: costo });
   await admin.post(`/api/pedidos/${p.id}/estado`).send({ estado: 'TERMINADO' });
   expect((await admin.post(`/api/pedidos/${p.id}/estado`).send({ estado: 'ENTREGADO' })).status).toBe(200);

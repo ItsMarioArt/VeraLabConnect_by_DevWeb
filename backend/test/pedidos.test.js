@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/db.js';
-import { crearUsuario, limpiarBD, sesionDe } from './utilidades.js';
+import { crearUsuario, datosPedido, limpiarBD, sesionDe } from './utilidades.js';
 
 // S3 simulado: las pruebas no salen a internet.
 const s3 = vi.hoisted(() => ({ tamanos: new Map() }));
@@ -20,12 +20,12 @@ async function escenario() {
   const admin = await sesionDe({ rol: 'ADMIN' });
   const a = await sesionDe({ rol: 'CONSULTORIO' });
   const b = await sesionDe({ rol: 'CONSULTORIO' });
-  const tipo = await prisma.tipos_protesis.findFirst();
+  const tipo = await prisma.tipos_protesis.findUnique({ where: { nombre: 'Corona de zirconia' } });
   return { admin, a, b, tipo };
 }
 
 async function crearPedido(c, tipo, extra = {}) {
-  const res = await c.post('/api/pedidos').send({ tipo_protesis_id: tipo.id, paciente: 'Juan Pérez', piezas: '11, 21', ...extra });
+  const res = await c.post('/api/pedidos').send(datosPedido(tipo, extra));
   expect(res.status).toBe(201);
   return res.body.pedido;
 }
@@ -37,10 +37,12 @@ async function avanzarHasta(admin, id, estados) {
 describe('crear y consultar', () => {
   it('el consultorio crea un pedido en RECIBIDO, con historial y aviso a los ADMIN', async () => {
     const { admin, a, tipo } = await escenario();
-    const p = await crearPedido(a.c, tipo, { fecha_entrega_solicitada: '2026-12-10', consultorio_id: 999 });
+    const datos = datosPedido(tipo, { consultorio_id: 999 });
+    const p = await crearPedido(a.c, tipo, datos);
 
     expect(p).toMatchObject({ estado: { clave: 'RECIBIDO' }, consultorio_id: a.usuario.consultorio_id, folio: expect.stringMatching(/^VL-\d{5}$/) });
-    expect(p.fecha_entrega_solicitada).toBe('2026-12-10T00:00:00.000Z');
+    expect(p.fecha_entrega_solicitada).toBe(`${datos.fecha_entrega_solicitada}T00:00:00.000Z`);
+    expect(p).toMatchObject({ piezas: [11, 21], color: 'A2', material: 'Zirconia monolítica' });
     const historial = await prisma.pedido_historial_estados.findMany({ where: { pedido_id: p.id } });
     expect(historial).toHaveLength(1);
     expect(historial[0].estado_anterior_id).toBeNull();
@@ -51,7 +53,7 @@ describe('crear y consultar', () => {
 
   it('el ADMIN crea pedidos a nombre de un consultorio y debe indicarlo', async () => {
     const { admin, a, tipo } = await escenario();
-    expect((await admin.c.post('/api/pedidos').send({ tipo_protesis_id: tipo.id, paciente: 'Ana' })).status).toBe(400);
+    expect((await admin.c.post('/api/pedidos').send(datosPedido(tipo))).status).toBe(400);
     const p = await crearPedido(admin.c, tipo, { consultorio_id: a.usuario.consultorio_id });
     expect(p.consultorio_id).toBe(a.usuario.consultorio_id);
   });
@@ -59,7 +61,7 @@ describe('crear y consultar', () => {
   it('rechaza tipos de prótesis inactivos', async () => {
     const { a, tipo } = await escenario();
     await prisma.tipos_protesis.update({ where: { id: tipo.id }, data: { activo: false } });
-    expect((await a.c.post('/api/pedidos').send({ tipo_protesis_id: tipo.id, paciente: 'Ana' })).status).toBe(400);
+    expect((await a.c.post('/api/pedidos').send(datosPedido(tipo))).status).toBe(400);
   });
 
   it('el consultorio nunca ve el costo de producción; el ADMIN sí', async () => {
@@ -153,7 +155,7 @@ describe('reglas de estado', () => {
   it('se edita y se cancela solo en RECIBIDO', async () => {
     const { admin, a, tipo } = await escenario();
     const p = await crearPedido(a.c, tipo);
-    expect((await a.c.patch(`/api/pedidos/${p.id}`).send({ color: 'A2' })).body.pedido.color).toBe('A2');
+    expect((await a.c.patch(`/api/pedidos/${p.id}`).send({ color: 'B1' })).body.pedido.color).toBe('B1');
 
     await avanzarHasta(admin.c, p.id, ['EN_DISENO']);
     expect((await a.c.patch(`/api/pedidos/${p.id}`).send({ color: 'A3' })).status).toBe(409);

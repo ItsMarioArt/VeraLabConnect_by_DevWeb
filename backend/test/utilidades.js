@@ -3,6 +3,8 @@ import { crearApp } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { hashContrasena } from '../src/lib/contrasenas.js';
 import { sembrarCatalogos } from '../prisma/seed.js';
+import { diaLocal, primeraFechaEntrega } from '../src/lib/fechas.js';
+import { materialesDe } from '../src/pedidos/reglas.js';
 
 export const ORIGEN = 'http://localhost:5173';
 export const CONTRASENA = 'contrasena-de-prueba-1';
@@ -93,4 +95,17 @@ export async function sesionDe(opciones, app) {
   const res = await c.login(usuario.email);
   if (res.status !== 200) throw new Error(`login de prueba falló: ${res.status} ${JSON.stringify(res.body)}`);
   return { usuario, c };
+}
+
+/** Cuerpo válido para crear un pedido del tipo: su color y material, y la primera fecha posible. */
+export function datosPedido(tipo, extra = {}) {
+  return {
+    tipo_protesis_id: tipo.id,
+    paciente: 'Juan Pérez',
+    piezas: [11, 21],
+    fecha_entrega_solicitada: primeraFechaEntrega(diaLocal()),
+    ...(tipo.requiere_color ? { color: 'A2' } : {}),
+    ...(materialesDe(tipo).length ? { material: materialesDe(tipo)[0] } : {}),
+    ...extra,
+  };
 }
