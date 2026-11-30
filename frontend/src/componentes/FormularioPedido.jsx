@@ -1,31 +1,40 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef } from 'react';
 import { Button, Col, Form, Row } from 'react-bootstrap';
+import { Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { api } from '../api.js';
 import { esAdmin, useSesion } from '../sesion.js';
+import { CalendarioEntrega } from './CalendarioEntrega.jsx';
 import { ErrorAlerta } from './ErrorAlerta.jsx';
 import { campo, mensaje, useFormulario } from './formulario.js';
+import { SelectorDientes } from './SelectorDientes.jsx';
+
+// Guía VITA clásica; la misma lista valida el servidor (backend/src/pedidos/esquemas.js).
+export const COLORES = ['A1', 'A2', 'A3', 'A3.5', 'A4', 'B1', 'B2', 'B3', 'C2', 'D2'];
 
 const opcional = (max) => z.string().trim().max(max, `Máximo ${max} caracteres.`);
-const esquema = (pideConsultorio) =>
+const esquemaBase = (pideConsultorio) =>
   z.object({
     consultorio_id: pideConsultorio ? z.coerce.number().int().positive('Elige el consultorio.') : z.any().optional(),
     tipo_protesis_id: z.coerce.number().int().positive('Elige el tipo de trabajo.'),
     paciente: z.string().trim().min(2, 'Escribe el nombre o la referencia del paciente.').max(150),
-    piezas: opcional(100),
-    color: opcional(50),
-    material: opcional(100),
-    fecha_entrega_solicitada: z.string(),
+    piezas: z.array(z.number()),
+    color: z.string(),
+    material: z.string(),
+    fecha_entrega_solicitada: z.string().min(1, 'Elige la fecha de entrega.'),
     indicaciones: opcional(5000),
   });
 
-const VACIO = { consultorio_id: '', tipo_protesis_id: '', paciente: '', piezas: '', color: '', material: '', fecha_entrega_solicitada: '', indicaciones: '' };
+const VACIO = { consultorio_id: '', tipo_protesis_id: '', paciente: '', piezas: [], color: '', material: '', fecha_entrega_solicitada: '', indicaciones: '' };
 
-/** Formulario de alta y de edición. `alGuardar(cuerpo, setError)` recibe el cuerpo listo para la API. */
-export function FormularioPedido({ inicial, edicion = false, alGuardar, guardando, textoGuardando = 'Guardando…', error, alCancelar, extra }) {
+/**
+ * Formulario de alta y de edición. `alGuardar(cuerpo, setError)` recibe el cuerpo listo para la API.
+ * Color y material dependen del tipo de trabajo: solo aparecen si el tipo los usa.
+ */
+export function FormularioPedido({ inicial, edicion = false, pedidoId, alGuardar, guardando, textoGuardando = 'Guardando…', error, alCancelar, extra }) {
   const { data: usuario } = useSesion();
   const pideConsultorio = esAdmin(usuario) && !edicion;
-  const form = useFormulario(esquema(pideConsultorio), { ...VACIO, ...inicial });
   const tipos = useQuery({ queryKey: ['tipos-protesis'], queryFn: () => api('/tipos-protesis') });
   const consultorios = useQuery({
     queryKey: ['consultorios', 'activos'],
@@ -33,8 +42,32 @@ export function FormularioPedido({ inicial, edicion = false, alGuardar, guardand
     enabled: pideConsultorio,
   });
 
+  // El esquema lee los tipos desde una referencia: así se arma una sola vez y siempre ve la lista actual.
+  const listaTipos = useRef([]);
+  listaTipos.current = tipos.data?.tipos ?? [];
+  const tipoDe = (id) => listaTipos.current.find((t) => String(t.id) === String(id));
+  const esquema = useMemo(
+    () =>
+      esquemaBase(pideConsultorio).superRefine((d, ctx) => {
+        const t = tipoDe(d.tipo_protesis_id);
+        if (t?.requiere_color && !d.color) ctx.addIssue({ code: 'custom', path: ['color'], message: 'Elige el color.' });
+        if (t?.materiales.length && !d.material) ctx.addIssue({ code: 'custom', path: ['material'], message: 'Elige el material.' });
+      }),
+    [pideConsultorio],
+  );
+  const form = useFormulario(esquema, { ...VACIO, ...inicial });
+
+  const tipo = tipoDe(form.watch('tipo_protesis_id'));
+  const materiales = tipo?.materiales ?? [];
+  // Al cambiar de tipo se descartan el color o el material que el nuevo tipo no usa.
+  useEffect(() => {
+    if (!tipo) return;
+    if (!tipo.requiere_color && form.getValues('color')) form.setValue('color', '');
+    if (!tipo.materiales.includes(form.getValues('material'))) form.setValue('material', '');
+  }, [tipo, form]);
+
   const enviar = form.handleSubmit((d) => {
-    const cuerpo = { ...d, fecha_entrega_solicitada: d.fecha_entrega_solicitada || null };
+    const cuerpo = { ...d, color: d.color || null, material: d.material || null };
     if (!pideConsultorio) delete cuerpo.consultorio_id;
     alGuardar(cuerpo, form.setError);
   });
@@ -46,6 +79,7 @@ export function FormularioPedido({ inicial, edicion = false, alGuardar, guardand
       <Form.Control.Feedback type="invalid">{mensaje(form, nombre)}</Form.Control.Feedback>
     </>
   );
+  const errorDe = (nombre) => mensaje(form, nombre) && <div className="invalid-feedback d-block">{mensaje(form, nombre)}</div>;
 
   return (
     <Form noValidate onSubmit={enviar} className="panel">
@@ -79,11 +113,70 @@ export function FormularioPedido({ inicial, edicion = false, alGuardar, guardand
           {texto('paciente', 'Paciente', { 'aria-describedby': 'ayuda-paciente' })}
           <Form.Text id="ayuda-paciente">Nombre o la referencia que use tu consultorio.</Form.Text>
         </Col>
-        <Col md={4}>{texto('piezas', 'Piezas', { placeholder: 'Ej. 11, 21' })}</Col>
-        <Col md={4}>{texto('color', 'Color', { placeholder: 'Ej. A2' })}</Col>
-        <Col md={4}>{texto('material', 'Material')}</Col>
-        <Col md={4}>{texto('fecha_entrega_solicitada', 'Entrega solicitada', { type: 'date' })}</Col>
-        <Col xs={12}>{texto('indicaciones', 'Indicaciones', { as: 'textarea', rows: 4 })}</Col>
+
+        <Col xs={12}>
+          <Form.Label as="div" id="piezas-etiqueta">Piezas</Form.Label>
+          <Controller
+            control={form.control}
+            name="piezas"
+            render={({ field }) => (
+              <SelectorDientes id="piezas" valor={field.value} alCambiar={field.onChange} describedBy="ayuda-piezas" invalido={Boolean(mensaje(form, 'piezas'))} />
+            )}
+          />
+          <Form.Text id="ayuda-piezas">
+            Toca los dientes del trabajo (numeración FDI).{' '}
+            {form.watch('piezas').length ? `Elegidos: ${form.watch('piezas').join(', ')}.` : 'Ninguno elegido.'}
+          </Form.Text>
+          {errorDe('piezas')}
+        </Col>
+
+        {tipo?.requiere_color && (
+          <Col md={4}>
+            <Form.Label htmlFor="color">Color</Form.Label>
+            <Form.Select {...campo(form, 'color')}>
+              <option value="">Elige el color</option>
+              {COLORES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Form.Select>
+            <Form.Control.Feedback type="invalid">{mensaje(form, 'color')}</Form.Control.Feedback>
+          </Col>
+        )}
+        {materiales.length > 0 && (
+          <Col md={tipo?.requiere_color ? 8 : 6}>
+            <Form.Label htmlFor="material">Material</Form.Label>
+            <Form.Select {...campo(form, 'material')}>
+              <option value="">Elige el material</option>
+              {materiales.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </Form.Select>
+            <Form.Control.Feedback type="invalid">{mensaje(form, 'material')}</Form.Control.Feedback>
+          </Col>
+        )}
+
+        <Col md={6} lg={5}>
+          <Form.Label as="div" id="fecha_entrega_solicitada-etiqueta">Entrega solicitada</Form.Label>
+          <Controller
+            control={form.control}
+            name="fecha_entrega_solicitada"
+            render={({ field }) => (
+              <CalendarioEntrega
+                id="fecha_entrega_solicitada"
+                valor={field.value}
+                alCambiar={field.onChange}
+                pedidoId={pedidoId}
+                describedBy="ayuda-fecha"
+                invalido={Boolean(mensaje(form, 'fecha_entrega_solicitada'))}
+              />
+            )}
+          />
+          {errorDe('fecha_entrega_solicitada')}
+          <Form.Text id="ayuda-fecha">
+            De lunes a viernes, a partir del cuarto día hábil después del pedido. Los días sin cupo aparecen tachados.
+          </Form.Text>
+        </Col>
+        <Col md={6} lg={7}>{texto('indicaciones', 'Indicaciones', { as: 'textarea', rows: 6 })}</Col>
       </Row>
       {extra}
       <div className="d-flex gap-2 mt-4">

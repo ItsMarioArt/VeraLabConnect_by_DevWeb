@@ -107,10 +107,11 @@ export function PedidoDetalle() {
       {editando ? (
         <FormularioPedido
           edicion
+          pedidoId={p.id}
           inicial={{
             tipo_protesis_id: String(p.tipo_protesis.id),
             paciente: p.paciente,
-            piezas: p.piezas ?? '',
+            piezas: p.piezas,
             color: p.color ?? '',
             material: p.material ?? '',
             indicaciones: p.indicaciones ?? '',
@@ -132,10 +133,10 @@ export function PedidoDetalle() {
       ) : (
         <Row className="g-4">
           <Col lg={7}>
-            <section className="panel mb-4">
-              <h2 className="mb-3">Datos del trabajo</h2>
+            <section className="panel mb-4" aria-labelledby="titulo-datos">
+              <h2 id="titulo-datos" className="mb-3">Datos del trabajo</h2>
               <dl className="row dato mb-0">
-                <div className="col-sm-4"><dt>Piezas</dt><dd>{p.piezas || '—'}</dd></div>
+                <div className="col-sm-4"><dt>Piezas</dt><dd>{p.piezas.length ? p.piezas.join(', ') : '—'}</dd></div>
                 <div className="col-sm-4"><dt>Color</dt><dd>{p.color || '—'}</dd></div>
                 <div className="col-sm-4"><dt>Material</dt><dd>{p.material || '—'}</dd></div>
                 <div className="col-sm-4"><dt>Entrega solicitada</dt><dd>{fechaSolo(p.fecha_entrega_solicitada)}</dd></div>

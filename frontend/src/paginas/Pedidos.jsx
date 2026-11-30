@@ -113,7 +113,7 @@ export function Pedidos() {
                   <td>{p.paciente}</td>
                   <td>
                     {p.tipo_protesis.nombre}
-                    {p.piezas && <div className="small texto-suave">Piezas {p.piezas}</div>}
+                    {p.piezas.length > 0 && <div className="small texto-suave">Piezas {p.piezas.join(', ')}</div>}
                   </td>
                   {admin && <td>{p.consultorio.nombre}</td>}
                   <td><GuiaEstados estado={p.estado.clave} nombre={p.estado.nombre} /></td>
