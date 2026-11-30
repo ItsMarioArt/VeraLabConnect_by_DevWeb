@@ -9,13 +9,13 @@ import { dinero, hoy, inicioDeMes } from '../formato.js';
 // Validada con el script de dataviz (claro, sobre blanco): croma, CVD ≥ 8 y contraste ≥ 3:1.
 // Orden fijo: el color sigue a la serie, nunca a su posición.
 const SERIES = [
-  { clave: 'ingresos', nombre: 'Ingresos', color: '#1D6FA3' },
+  { clave: 'ingresos', nombre: 'Ingresos', color: '#3A87B8' },
   { clave: 'costos', nombre: 'Costos de producción', color: '#C2506B' },
   { clave: 'gastos', nombre: 'Gastos', color: '#B88A1A' },
 ];
-const TINTA = '#1F2A30';
-const TINTA_SUAVE = '#55636a';
-const REJILLA = '#E7ECEA';
+const TINTA = '#1D2733';
+const TINTA_SUAVE = '#5B6573';
+const REJILLA = '#ECE9E2';
 
 const NOMBRE_MES = new Intl.DateTimeFormat('es-MX', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const mes = (aaaamm) => NOMBRE_MES.format(new Date(`${aaaamm}-01T12:00:00Z`));
@@ -134,7 +134,7 @@ export function Dashboard() {
                     <CartesianGrid vertical={false} stroke={REJILLA} />
                     <XAxis dataKey="mes" tickFormatter={mes} tick={{ fill: TINTA_SUAVE }} axisLine={{ stroke: REJILLA }} tickLine={false} />
                     <YAxis tickFormatter={(v) => `$${compacto.format(v)}`} tick={{ fill: TINTA_SUAVE }} axisLine={false} tickLine={false} width={64} />
-                    <Tooltip content={<Globo formatoEtiqueta={mes} />} cursor={{ fill: 'rgba(31,42,48,0.05)' }} />
+                    <Tooltip content={<Globo formatoEtiqueta={mes} />} cursor={{ fill: 'rgba(27,68,118,0.06)' }} />
                     <Legend iconType="square" itemSorter={null} wrapperStyle={{ color: TINTA }} formatter={(v) => <span style={{ color: TINTA }}>{v}</span>} />
                     {SERIES.map((s) => (
                       <Bar key={s.clave} dataKey={s.clave} name={s.nombre} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={28} stroke="#fff" strokeWidth={2} isAnimationActive={false} />
@@ -157,7 +157,7 @@ export function Dashboard() {
                       <BarChart data={porConsultorio} layout="vertical" margin={{ left: 8, right: 72 }} barCategoryGap="30%">
                         <XAxis type="number" hide />
                         <YAxis type="category" dataKey="nombre" width={140} tick={{ fill: TINTA }} axisLine={false} tickLine={false} />
-                        <Tooltip content={<Globo />} cursor={{ fill: 'rgba(31,42,48,0.05)' }} />
+                        <Tooltip content={<Globo />} cursor={{ fill: 'rgba(27,68,118,0.06)' }} />
                         <Bar dataKey="ingresos" name="Ingresos" fill={SERIES[0].color} radius={[0, 4, 4, 0]} maxBarSize={22} isAnimationActive={false}
                           label={{ position: 'right', fill: TINTA, formatter: (v) => dinero(v), fontSize: 13 }} />
                       </BarChart>

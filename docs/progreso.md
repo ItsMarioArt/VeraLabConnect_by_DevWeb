@@ -49,3 +49,8 @@ entre consultorios en cada endpoint con autorización), 4 unitarias del frontend
 - **Ramas:** se apilaron sobre `feature/estructura-inicial` porque `develop` aún no la tiene.
 - **Desarrollo en Windows:** MySQL de desarrollo aparte en el puerto 3308 (el 3306 es de
   MySQL80 y el 3307 de MariaDB, ambos ya existentes en el equipo).
+- **Paleta (30-nov, a petición del usuario):** principal `#458CB2`, fondo blanco perla
+  `#F8F6F1`, detalles en azul marino `#1B4476`. El texto blanco sobre `#458CB2` queda en
+  3.7:1 (WCAG AA pide 4.5:1 para texto normal); si se requiere AA, usar `#3A7799` en botones.
+- **Conexión a MySQL:** `allowPublicKeyRetrieval` solo en loopback, para que la app conecte
+  después de reiniciar MySQL (caching_sha2_password sin TLS).

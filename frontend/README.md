@@ -29,11 +29,12 @@ Para guardar capturas: `CAPTURAS=<carpeta> npm run test:e2e`.
 
 ## Diseño
 
-- Paleta tomada del laboratorio: porcelana (fondo), grafito (texto y barra lateral),
-  encía `#A8435A` (acción principal) y esmalte (estados en curso).
+- Paleta: azul principal `#458CB2` (botones, elemento activo, foco), fondo blanco perla
+  `#F8F6F1` y detalles en azul marino `#1B4476` (barra lateral, títulos, enlaces).
 - Tipografía única: Atkinson Hyperlegible, alojada en la app (sin CDN).
 - El avance de un pedido se muestra como una guía de colorimetría: cinco muestras con
-  forma de diente que se rellenan de porcelana a esmalte.
+  forma de diente que se rellenan de azul claro a azul marino.
 - Colores de las gráficas validados para daltonismo y contraste
-  (ingresos `#1D6FA3`, costos `#C2506B`, gastos `#B88A1A`).
+  (ingresos `#3A87B8`, costos `#C2506B`, gastos `#B88A1A`). Los ingresos usan una versión
+  más saturada del azul principal: `#458CB2` tal cual se lee casi gris como serie.
 - Las guardas de ruta solo ordenan la navegación; quien autoriza es siempre el servidor.
