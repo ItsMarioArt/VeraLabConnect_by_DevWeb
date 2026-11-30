@@ -3,6 +3,7 @@ import { Button, Form, Pagination, Spinner, Table } from 'react-bootstrap';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, POLLING_MS } from '../api.js';
 import { ErrorAlerta } from '../componentes/ErrorAlerta.jsx';
+import { textoPiezas } from '../componentes/FormularioPedido.jsx';
 import { GuiaEstados } from '../componentes/GuiaEstados.jsx';
 import { dinero, fecha, fechaSolo } from '../formato.js';
 import { esAdmin, useSesion } from '../sesion.js';
@@ -113,7 +114,11 @@ export function Pedidos() {
                   <td>{p.paciente}</td>
                   <td>
                     {p.tipo_protesis.nombre}
-                    {p.piezas.length > 0 && <div className="small texto-suave">Piezas {p.piezas.join(', ')}</div>}
+                    {p.arcada_total ? (
+                      <div className="small texto-suave">{textoPiezas(p)}</div>
+                    ) : (
+                      p.piezas.length > 0 && <div className="small texto-suave">Piezas {textoPiezas(p)}</div>
+                    )}
                   </td>
                   {admin && <td>{p.consultorio.nombre}</td>}
                   <td><GuiaEstados estado={p.estado.clave} nombre={p.estado.nombre} /></td>

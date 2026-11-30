@@ -5,7 +5,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { api, POLLING_MS } from '../api.js';
 import { ErrorAlerta } from '../componentes/ErrorAlerta.jsx';
 import { errorDelServidor } from '../componentes/formulario.js';
-import { FormularioPedido } from '../componentes/FormularioPedido.jsx';
+import { FormularioPedido, textoPiezas } from '../componentes/FormularioPedido.jsx';
 import { GuiaEstadosGrande } from '../componentes/GuiaEstados.jsx';
 import { Archivos, cuantosArchivos } from '../componentes/Archivos.jsx';
 import { dinero, fechaHora, fechaSolo } from '../formato.js';
@@ -112,6 +112,7 @@ export function PedidoDetalle() {
             tipo_protesis_id: String(p.tipo_protesis.id),
             paciente: p.paciente,
             piezas: p.piezas,
+            arcada_total: p.arcada_total ?? '',
             color: p.color ?? '',
             material: p.material ?? '',
             indicaciones: p.indicaciones ?? '',
@@ -136,7 +137,7 @@ export function PedidoDetalle() {
             <section className="panel mb-4" aria-labelledby="titulo-datos">
               <h2 id="titulo-datos" className="mb-3">Datos del trabajo</h2>
               <dl className="row dato mb-0">
-                <div className="col-sm-4"><dt>Piezas</dt><dd>{p.piezas.length ? p.piezas.join(', ') : '—'}</dd></div>
+                <div className="col-sm-4"><dt>Piezas</dt><dd>{textoPiezas(p)}</dd></div>
                 <div className="col-sm-4"><dt>Color</dt><dd>{p.color || '—'}</dd></div>
                 <div className="col-sm-4"><dt>Material</dt><dd>{p.material || '—'}</dd></div>
                 <div className="col-sm-4"><dt>Entrega solicitada</dt><dd>{fechaSolo(p.fecha_entrega_solicitada)}</dd></div>

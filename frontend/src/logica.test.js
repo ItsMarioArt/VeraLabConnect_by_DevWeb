@@ -63,6 +63,7 @@ describe('calendario de entrega', () => {
     expect(motivoBloqueo('2026-12-05', agenda)).toBe('sin entregas en fin de semana');
     expect(motivoBloqueo('2026-12-08', agenda)).toBe('sin cupo');
     expect(motivoBloqueo('2026-12-09', { minima: undefined, llenos: [] })).not.toBeNull(); // sin agenda todavía
+    expect(motivoBloqueo('2026-12-25', { ...agenda, feriados: [{ fecha: '2026-12-25', nombre: 'Navidad' }] })).toBe('feriado: Navidad');
   });
 });
 

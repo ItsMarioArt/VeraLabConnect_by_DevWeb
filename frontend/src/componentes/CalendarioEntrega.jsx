@@ -38,8 +38,10 @@ const SEMANA = [
 ];
 
 /** Por qué no se puede elegir un día, o null si se puede. */
-export function motivoBloqueo(dia, { minima, llenos }) {
+export function motivoBloqueo(dia, { minima, llenos, feriados = [] }) {
   if (diaDeLaSemana(dia) >= 5) return 'sin entregas en fin de semana';
+  const feriado = feriados.find((f) => f.fecha === dia);
+  if (feriado) return `feriado: ${feriado.nombre}`;
   if (!minima || dia < minima) return 'antes de la primera fecha posible';
   if (llenos.includes(dia)) return 'sin cupo';
   return null;
@@ -60,6 +62,7 @@ export function CalendarioEntrega({ id, valor, alCambiar, pedidoId, invalido, de
   });
   const minima = agenda.data?.minima;
   const llenos = agenda.data?.llenos ?? [];
+  const feriados = (agenda.data?.feriados ?? []).filter((f) => f.fecha.startsWith(mes));
 
   // Sin fecha elegida, abre en el mes de la primera fecha posible.
   const [ubicado, setUbicado] = useState(Boolean(valor));
@@ -102,17 +105,18 @@ export function CalendarioEntrega({ id, valor, alCambiar, pedidoId, invalido, de
             <tr key={semana.find(Boolean)}>
               {semana.map((dia, i) => {
                 if (!dia) return <td key={`hueco-${i}`} />;
-                const motivo = motivoBloqueo(dia, { minima, llenos });
+                const motivo = motivoBloqueo(dia, { minima, llenos, feriados });
                 const elegido = dia === valor;
                 return (
                   <td key={dia}>
                     <button
                       type="button"
-                      className={['dia', motivo === 'sin cupo' && 'lleno', elegido && 'elegido'].filter(Boolean).join(' ')}
+                      className={['dia', motivo === 'sin cupo' && 'lleno', motivo?.startsWith('feriado') && 'feriado', elegido && 'elegido'].filter(Boolean).join(' ')}
                       disabled={deshabilitado || Boolean(motivo)}
                       aria-pressed={elegido}
                       aria-current={dia === hoyTexto ? 'date' : undefined}
                       aria-label={`${fechaLarga(dia)}${motivo ? `, ${motivo}` : ''}`}
+                      title={motivo ? motivo[0].toUpperCase() + motivo.slice(1) : undefined}
                       onClick={() => alCambiar(dia)}
                     >
                       {Number(dia.slice(8))}
@@ -124,6 +128,11 @@ export function CalendarioEntrega({ id, valor, alCambiar, pedidoId, invalido, de
           ))}
         </tbody>
       </table>
+      {feriados.length > 0 && (
+        <p className="small texto-suave mb-0 mt-2">
+          {feriados.map((f) => `Feriado el ${fechaLarga(f.fecha)}: ${f.nombre}.`).join(' ')}
+        </p>
+      )}
       <p className="small mb-0 mt-2" aria-live="polite">
         {valor ? <>Entrega el <strong>{fechaLarga(valor)}</strong>.</> : 'Elige un día disponible.'}
       </p>
