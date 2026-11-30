@@ -38,7 +38,8 @@ export const esquemaLista = z.object({
   por_pagina: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-// Formatos habituales de un laboratorio dental: escaneos 3D, imágenes, PDF y comprimidos.
+// Formatos habituales de un laboratorio dental: escaneos 3D, imágenes, video de referencia,
+// PDF y comprimidos.
 export const TIPOS_PERMITIDOS = {
   'application/pdf': ['pdf'],
   'image/jpeg': ['jpg', 'jpeg'],
@@ -50,16 +51,39 @@ export const TIPOS_PERMITIDOS = {
   'model/obj': ['obj'],
   'application/zip': ['zip'],
   'application/x-zip-compressed': ['zip'],
+  'video/mp4': ['mp4'],
+  'video/quicktime': ['mov'],
+  'video/webm': ['webm'],
 };
 
-export const esquemaArchivo = (maxBytes) =>
+export const esVideo = (tipo_mime) => tipo_mime.startsWith('video/');
+const mb = (bytes) => Math.round(bytes / 1048576);
+
+export const esquemaArchivo = ({ maxBytes, maxVideoBytes }) =>
   z
     .object({
       nombre: z.string().trim().min(1).max(255).regex(/^[^\/:*?"<>|\x00-\x1f]+$/, 'Nombre de archivo no válido.'),
       tipo_mime: z.string().trim().toLowerCase().max(100),
-      tamano_bytes: z.number().int().positive().max(maxBytes, `El archivo supera el máximo de ${Math.round(maxBytes / 1048576)} MB.`),
+      tamano_bytes: z.number().int().positive(),
+      // Qué muestra el archivo o qué revisar en él. Vacío se guarda como null.
+      comentario: z
+        .string()
+        .trim()
+        .max(500, 'El comentario admite 500 caracteres como máximo.')
+        .nullish()
+        .transform((v) => v || null),
     })
     .refine((d) => TIPOS_PERMITIDOS[d.tipo_mime]?.includes(d.nombre.split('.').pop().toLowerCase()), {
-      message: 'Tipo de archivo no permitido. Usa PDF, imagen, STL, PLY, OBJ, DCM o ZIP.',
+      message: 'Tipo de archivo no permitido. Usa PDF, imagen, video (MP4, MOV o WEBM), STL, PLY, OBJ, DCM o ZIP.',
       path: ['tipo_mime'],
+    })
+    .superRefine((d, ctx) => {
+      const max = esVideo(d.tipo_mime) ? maxVideoBytes : maxBytes;
+      if (d.tamano_bytes > max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tamano_bytes'],
+          message: `${esVideo(d.tipo_mime) ? 'El video' : 'El archivo'} supera el máximo de ${mb(max)} MB.`,
+        });
+      }
     });

@@ -170,6 +170,7 @@ model pedido_archivos {
   s3_key          String    @unique @db.VarChar(512)
   tipo_mime       String    @db.VarChar(100)
   tamano_bytes    Int
+  comentario      String?   @db.VarChar(500)
   confirmado_en   DateTime? @db.DateTime(3)
   activo          Boolean   @default(true)
   creado_en       DateTime  @default(now()) @db.DateTime(3)

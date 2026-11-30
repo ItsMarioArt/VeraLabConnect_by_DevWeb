@@ -20,6 +20,8 @@ const esquema = z.object({
   S3_BUCKET: z.string().default(''),
   S3_URL_EXPIRES_SECONDS: z.coerce.number().int().positive().max(299).default(120),
   ARCHIVO_MAX_MB: z.coerce.number().int().positive().default(25),
+  // Los videos de referencia pesan más que un escaneo o una foto.
+  VIDEO_MAX_MB: z.coerce.number().int().positive().default(200),
 });
 
 const resultado = esquema.safeParse(process.env);

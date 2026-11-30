@@ -124,7 +124,7 @@ rutasPedidos.get('/:id', async (req, res) => {
     archivos: {
       where: { activo: true, confirmado_en: { not: null } },
       orderBy: { id: 'asc' },
-      select: { id: true, nombre_original: true, tipo_mime: true, tamano_bytes: true, creado_en: true, subido_por_id: true },
+      select: { id: true, nombre_original: true, tipo_mime: true, tamano_bytes: true, comentario: true, creado_en: true, subido_por_id: true },
     },
   });
   res.json({ pedido: serializar(p, req.usuario) });
@@ -190,7 +190,10 @@ async function pedidoAbierto(req, id) {
 
 rutasPedidos.post('/:id/archivos', async (req, res) => {
   const id = idDeRuta(req.params.id, 'El pedido');
-  const datos = validar(esquemaArchivo(config.ARCHIVO_MAX_MB * 1048576), req.body);
+  const datos = validar(
+    esquemaArchivo({ maxBytes: config.ARCHIVO_MAX_MB * 1048576, maxVideoBytes: config.VIDEO_MAX_MB * 1048576 }),
+    req.body,
+  );
   const p = await pedidoAbierto(req, id);
   const extension = datos.nombre.split('.').pop().toLowerCase();
   // La llave no usa el nombre del usuario: evita rutas raras y colisiones.
@@ -204,6 +207,7 @@ rutasPedidos.post('/:id/archivos', async (req, res) => {
       s3_key,
       tipo_mime: datos.tipo_mime,
       tamano_bytes: datos.tamano_bytes,
+      comentario: datos.comentario,
     },
   });
   res.status(201).json({

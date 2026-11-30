@@ -292,6 +292,46 @@ describe('archivos', () => {
     expect((await a.c.post(ruta).send({ nombre: '../../etc.pdf', tipo_mime: 'application/pdf', tamano_bytes: 10 })).status).toBe(400);
   });
 
+  it('guarda el comentario de cada archivo y lo muestra en el detalle', async () => {
+    const { admin, a, tipo } = await escenario();
+    const p = await crearPedido(a.c, tipo);
+    const ruta = `/api/pedidos/${p.id}/archivos`;
+    const conComentario = await a.c.post(ruta).send({ nombre: 'sonrisa.jpg', tipo_mime: 'image/jpeg', tamano_bytes: 300, comentario: '  Color de referencia: los centrales.  ' });
+    const sinComentario = await a.c.post(ruta).send({ nombre: 'orden.pdf', tipo_mime: 'application/pdf', tamano_bytes: 40, comentario: '   ' });
+    for (const r of [conComentario, sinComentario]) {
+      const { s3_key, tamano_bytes } = await prisma.pedido_archivos.findUnique({ where: { id: r.body.archivo.id } });
+      s3.tamanos.set(s3_key, tamano_bytes);
+      expect((await a.c.post(`${ruta}/${r.body.archivo.id}/confirmar`)).status).toBe(204);
+    }
+    const { archivos } = (await admin.c.get(`/api/pedidos/${p.id}`)).body.pedido;
+    expect(archivos.map((x) => [x.nombre_original, x.comentario])).toEqual([
+      ['sonrisa.jpg', 'Color de referencia: los centrales.'],
+      ['orden.pdf', null],
+    ]);
+
+    const largo = await a.c.post(ruta).send({ nombre: 'b.png', tipo_mime: 'image/png', tamano_bytes: 5, comentario: 'x'.repeat(501) });
+    expect(largo.status).toBe(400);
+    expect(largo.body.error.detalles.comentario).toBeDefined();
+  });
+
+  it('acepta video de referencia con su propio límite de tamaño', async () => {
+    const { a, tipo } = await escenario();
+    const p = await crearPedido(a.c, tipo);
+    const ruta = `/api/pedidos/${p.id}/archivos`;
+    const MB = 1048576;
+    for (const [nombre, tipo_mime] of [['sonrisa.mp4', 'video/mp4'], ['habla.mov', 'video/quicktime'], ['perfil.webm', 'video/webm']]) {
+      expect((await a.c.post(ruta).send({ nombre, tipo_mime, tamano_bytes: 150 * MB })).status).toBe(201);
+    }
+    // Un video puede pesar más que el límite general, pero no más que el suyo.
+    const grande = await a.c.post(ruta).send({ nombre: 'largo.mp4', tipo_mime: 'video/mp4', tamano_bytes: 201 * MB });
+    expect(grande.status).toBe(400);
+    expect(grande.body.error.detalles.tamano_bytes[0]).toContain('200 MB');
+    // Una imagen no hereda el límite de video.
+    expect((await a.c.post(ruta).send({ nombre: 'foto.jpg', tipo_mime: 'image/jpeg', tamano_bytes: 30 * MB })).status).toBe(400);
+    // La extensión debe cuadrar con el tipo.
+    expect((await a.c.post(ruta).send({ nombre: 'video.exe', tipo_mime: 'video/mp4', tamano_bytes: 10 })).status).toBe(400);
+  });
+
   it('solo quien lo subió o un ADMIN lo quita, y no en pedidos cerrados', async () => {
     const { admin, a, tipo } = await escenario();
     const companero = await sesionDe({ rol: 'CONSULTORIO', consultorio_id: a.usuario.consultorio_id });
