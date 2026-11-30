@@ -6,10 +6,24 @@ import { auditar } from '../lib/auditoria.js';
 import { ErrorApp, idDeRuta, noEncontrado, validar } from '../lib/errores.js';
 
 // ---- Tipos de prótesis: los consultorios los leen para crear pedidos; solo el ADMIN los edita.
-const esquemaTipo = z.object({
+const camposTipo = {
   nombre: z.string().trim().min(2).max(120),
   descripcion: z.string().trim().max(255).nullish().transform((v) => v || null),
+  requiere_color: z.boolean(),
+  // Sin repetidos y en el orden en que los escribió el ADMIN; así aparecen en el pedido.
+  materiales: z
+    .array(z.string().trim().min(1).max(100))
+    .max(30, 'Como máximo 30 materiales por tipo.')
+    .transform((lista) => [...new Set(lista)]),
+};
+const esquemaTipo = z.object({
+  ...camposTipo,
+  requiere_color: camposTipo.requiere_color.default(false),
+  materiales: camposTipo.materiales.default([]),
 });
+// Sin valores por omisión: en Zod 4 se aplicarían dentro de partial() y un cambio de nombre
+// borraría los materiales.
+const esquemaEdicionTipo = z.object({ ...camposTipo, activo: z.boolean() }).partial();
 
 export const rutasTiposProtesis = Router();
 
@@ -30,7 +44,7 @@ rutasTiposProtesis.post('/', requiereAdmin, async (req, res) => {
 
 rutasTiposProtesis.patch('/:id', requiereAdmin, async (req, res) => {
   const id = idDeRuta(req.params.id, 'El tipo de prótesis');
-  const datos = validar(esquemaTipo.extend({ activo: z.boolean() }).partial(), req.body);
+  const datos = validar(esquemaEdicionTipo, req.body);
   const tipo = await prisma.tipos_protesis.update({ where: { id }, data: datos });
   await auditar(req, 'TIPO_PROTESIS_EDITADO', { entidad: 'tipos_protesis', entidad_id: id, detalle: { campos: Object.keys(datos) } });
   res.json({ tipo });
