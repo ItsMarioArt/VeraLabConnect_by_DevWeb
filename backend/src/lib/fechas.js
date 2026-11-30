@@ -25,3 +25,32 @@ export function finDelDia(fecha) {
 
 /** Fecha "AAAA-MM-DD" de un instante en la zona del negocio. */
 export const diaLocal = (instante = new Date()) => formatoDia.format(instante);
+
+// ---- Días hábiles (lunes a viernes) sobre fechas "AAAA-MM-DD". No considera feriados.
+const mediodia = (fecha) => new Date(`${fecha}T12:00:00Z`);
+
+export function esDiaHabil(fecha) {
+  const dia = mediodia(fecha).getUTCDay();
+  return dia !== 0 && dia !== 6;
+}
+
+export function sumarDias(fecha, n) {
+  const d = mediodia(fecha);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Fecha que queda `n` días hábiles después de `fecha` (sin contar `fecha`). */
+export function sumarDiasHabiles(fecha, n) {
+  let actual = fecha;
+  for (let contados = 0; contados < n; ) {
+    actual = sumarDias(actual, 1);
+    if (esDiaHabil(actual)) contados++;
+  }
+  return actual;
+}
+
+// Tras el ingreso del pedido quedan bloqueados tres días hábiles: si entra el lunes,
+// martes a jueves no se pueden elegir y la primera entrega posible es el viernes.
+export const DIAS_HABILES_BLOQUEADOS = 3;
+export const primeraFechaEntrega = (diaIngreso) => sumarDiasHabiles(diaIngreso, DIAS_HABILES_BLOQUEADOS + 1);

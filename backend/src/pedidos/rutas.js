@@ -6,8 +6,11 @@ import { prisma } from '../db.js';
 import { tamanoObjeto, urlDescarga, urlSubida } from '../lib/almacenamiento.js';
 import { auditar } from '../lib/auditoria.js';
 import { ErrorApp, idDeRuta, noEncontrado, validar } from '../lib/errores.js';
+import { diaLocal, primeraFechaEntrega } from '../lib/fechas.js';
 import { notificarAdmins } from '../notificaciones/servicio.js';
 import {
+  categoriaArchivo,
+  esquemaAgenda,
   esquemaAlta,
   esquemaArchivo,
   esquemaCancelar,
@@ -15,8 +18,12 @@ import {
   esquemaEstado,
   esquemaLista,
   esquemaPrecios,
+  filtroCategoria,
+  LIMITES_ARCHIVOS,
+  piezasDeTexto,
 } from './esquemas.js';
 import { cambiarEstado, folio } from './estados.js';
+import { aFechaBD, deFechaBD, detalleSegunTipo, diasLlenos, exigirCupo, exigirFechaValida } from './reglas.js';
 
 const incluirResumen = {
   estado: { select: { clave: true, nombre: true } },
@@ -27,7 +34,12 @@ const incluirResumen = {
 /** El costo de producción es interno del laboratorio: el consultorio nunca lo ve. */
 function serializar(p, usuario) {
   const { costo_produccion, ...resto } = p;
-  return { ...resto, folio: folio(p.id), ...(usuario.rol === 'ADMIN' ? { costo_produccion } : {}) };
+  return {
+    ...resto,
+    folio: folio(p.id),
+    piezas: piezasDeTexto(p.piezas),
+    ...(usuario.rol === 'ADMIN' ? { costo_produccion } : {}),
+  };
 }
 
 /** Busca el pedido dentro del alcance del usuario. Si es de otro consultorio, responde 404. */
@@ -37,9 +49,10 @@ async function pedidoVisible(req, id, include) {
   return p;
 }
 
-async function exigirTipoActivo(id) {
+async function tipoActivo(id) {
   const t = await prisma.tipos_protesis.findUnique({ where: { id } });
   if (!t?.activo) throw new ErrorApp(400, 'VALIDACION', 'El tipo de prótesis no existe o está inactivo.', { tipo_protesis_id: ['No válido.'] });
+  return t;
 }
 
 export const rutasPedidos = Router();
@@ -66,6 +79,19 @@ rutasPedidos.get('/', async (req, res) => {
   res.json({ pedidos: pedidos.map((p) => serializar(p, req.usuario)), total, pagina: f.pagina, por_pagina: f.por_pagina });
 });
 
+// Qué fechas de entrega se pueden elegir: la primera posible y los días sin cupo del rango.
+// Con pedido_id, la primera fecha se cuenta desde el ingreso de ese pedido y su propia
+// fecha no cuenta contra el cupo (para editarlo).
+rutasPedidos.get('/agenda', async (req, res) => {
+  const f = validar(esquemaAgenda, req.query);
+  const ingreso = f.pedido_id ? (await pedidoVisible(req, f.pedido_id)).creado_en : new Date();
+  res.json({
+    minima: primeraFechaEntrega(diaLocal(ingreso)),
+    limite_por_dia: config.ENTREGAS_POR_DIA,
+    llenos: await diasLlenos(f.desde, f.hasta, f.pedido_id),
+  });
+});
+
 rutasPedidos.post('/', async (req, res) => {
   const datos = validar(esquemaAlta, req.body);
   let consultorio_id = req.usuario.consultorio_id;
@@ -75,13 +101,18 @@ rutasPedidos.post('/', async (req, res) => {
     if (!c?.activo) throw new ErrorApp(400, 'VALIDACION', 'El consultorio no existe o está dado de baja.', { consultorio_id: ['No válido.'] });
     consultorio_id = c.id;
   }
-  await exigirTipoActivo(datos.tipo_protesis_id);
-  const { consultorio_id: _ignorado, tipo_protesis_id, ...campos } = datos; // eslint-disable-line no-unused-vars
+  const tipo = await tipoActivo(datos.tipo_protesis_id);
+  const detalle = detalleSegunTipo(tipo, datos);
+  exigirFechaValida(datos.fecha_entrega_solicitada, diaLocal());
+  const { consultorio_id: _ignorado, tipo_protesis_id, fecha_entrega_solicitada, ...campos } = datos; // eslint-disable-line no-unused-vars
 
   const pedido = await prisma.$transaction(async (tx) => {
+    await exigirCupo(tx, fecha_entrega_solicitada);
     const p = await tx.pedidos.create({
       data: {
         ...campos,
+        ...detalle,
+        fecha_entrega_solicitada: aFechaBD(fecha_entrega_solicitada),
         consultorio: { connect: { id: consultorio_id } },
         tipo_protesis: { connect: { id: tipo_protesis_id } },
         creado_por: { connect: { id: req.usuario.id } },
@@ -130,21 +161,40 @@ rutasPedidos.get('/:id', async (req, res) => {
   res.json({ pedido: serializar(p, req.usuario) });
 });
 
-// Editar solo en RECIBIDO. La condición va en el mismo UPDATE para que no haya carrera
-// con un cambio de estado simultáneo.
+const noEditable = () => new ErrorApp(409, 'PEDIDO_NO_EDITABLE', 'Solo se puede editar un pedido en estado Recibido.');
+
+// Editar solo en RECIBIDO. El estado se revisa otra vez con la fila bloqueada, para que no
+// haya carrera con un cambio de estado simultáneo.
 rutasPedidos.patch('/:id', async (req, res) => {
   const id = idDeRuta(req.params.id, 'El pedido');
   const datos = validar(esquemaEdicion, req.body);
-  if (datos.tipo_protesis_id) await exigirTipoActivo(datos.tipo_protesis_id);
-  const r = await prisma.pedidos.updateMany({
-    where: { id, estado: { clave: 'RECIBIDO' }, ...filtroConsultorio(req.usuario) },
-    data: datos,
-  });
-  if (!r.count) {
-    await pedidoVisible(req, id); // 404 si no existe o es de otro consultorio
-    throw new ErrorApp(409, 'PEDIDO_NO_EDITABLE', 'Solo se puede editar un pedido en estado Recibido.');
+  const actual = await pedidoVisible(req, id, { tipo_protesis: true, estado: true }); // 404 si es de otro consultorio
+  if (actual.estado.clave !== 'RECIBIDO') throw noEditable();
+
+  const cambios = { ...datos };
+  // Color y material se revisan contra el tipo que quedará, aunque solo cambie el tipo.
+  if ('tipo_protesis_id' in datos || 'color' in datos || 'material' in datos) {
+    const tipo = datos.tipo_protesis_id ? await tipoActivo(datos.tipo_protesis_id) : actual.tipo_protesis;
+    Object.assign(cambios, detalleSegunTipo(tipo, { color: actual.color, material: actual.material, ...datos }));
   }
-  await auditar(req, 'PEDIDO_EDITADO', { entidad: 'pedidos', entidad_id: id, detalle: { campos: Object.keys(datos) } });
+  // La fecha solo se revisa si cambia; los días bloqueados se cuentan desde el ingreso.
+  const nuevaFecha = datos.fecha_entrega_solicitada !== deFechaBD(actual.fecha_entrega_solicitada) ? datos.fecha_entrega_solicitada : undefined;
+  delete cambios.fecha_entrega_solicitada;
+  if (nuevaFecha) {
+    exigirFechaValida(nuevaFecha, diaLocal(actual.creado_en));
+    cambios.fecha_entrega_solicitada = aFechaBD(nuevaFecha);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // Primero la fila del pedido y después el candado del cupo: el mismo orden que un cambio
+    // de estado (pedido y luego estados), para no bloquearse entre sí.
+    const [fila] = await tx.$queryRaw`SELECT estado_id FROM pedidos WHERE id = ${id} FOR UPDATE`;
+    const recibido = await tx.estados_pedido.findUnique({ where: { clave: 'RECIBIDO' } });
+    if (fila.estado_id !== recibido.id) throw noEditable();
+    if (nuevaFecha) await exigirCupo(tx, nuevaFecha, id);
+    await tx.pedidos.update({ where: { id }, data: cambios });
+    await auditar(req, 'PEDIDO_EDITADO', { entidad: 'pedidos', entidad_id: id, detalle: { campos: Object.keys(cambios) } }, tx);
+  });
   const p = await pedidoVisible(req, id, incluirResumen);
   res.json({ pedido: serializar(p, req.usuario) });
 });
@@ -188,6 +238,18 @@ async function pedidoAbierto(req, id) {
   return p;
 }
 
+/** Archivos confirmados de la categoría en el pedido (sin contar `excluirId`). */
+const confirmadosDe = (db, pedidoId, categoria, excluirId) =>
+  db.pedido_archivos.count({
+    where: { pedido_id: pedidoId, activo: true, confirmado_en: { not: null }, ...filtroCategoria(categoria), ...(excluirId ? { id: { not: excluirId } } : {}) },
+  });
+
+function limiteAlcanzado(categoria) {
+  const { maximo, nombre } = LIMITES_ARCHIVOS[categoria];
+  const texto = categoria === 'video' ? 'Este pedido ya tiene su video; solo se permite uno.' : `Este pedido ya tiene ${maximo} ${nombre}, el máximo.`;
+  return new ErrorApp(409, 'LIMITE_ARCHIVOS', texto);
+}
+
 rutasPedidos.post('/:id/archivos', async (req, res) => {
   const id = idDeRuta(req.params.id, 'El pedido');
   const datos = validar(
@@ -195,6 +257,9 @@ rutasPedidos.post('/:id/archivos', async (req, res) => {
     req.body,
   );
   const p = await pedidoAbierto(req, id);
+  // Aviso temprano; el límite se hace cumplir al confirmar, que es cuando el archivo cuenta.
+  const categoria = categoriaArchivo(datos.tipo_mime);
+  if ((await confirmadosDe(prisma, p.id, categoria)) >= LIMITES_ARCHIVOS[categoria].maximo) throw limiteAlcanzado(categoria);
   const extension = datos.nombre.split('.').pop().toLowerCase();
   // La llave no usa el nombre del usuario: evita rutas raras y colisiones.
   const s3_key = `pedidos/${p.id}/${randomUUID()}.${extension}`;
@@ -230,8 +295,19 @@ rutasPedidos.post('/:id/archivos/:archivoId/confirmar', async (req, res) => {
     const tamano = await tamanoObjeto(a.s3_key);
     if (tamano === null) throw new ErrorApp(409, 'ARCHIVO_NO_SUBIDO', 'El archivo todavía no llega al almacenamiento.');
     if (tamano !== a.tamano_bytes) throw new ErrorApp(409, 'ARCHIVO_DISTINTO', 'El archivo subido no coincide con el declarado.');
-    await prisma.pedido_archivos.update({ where: { id: a.id }, data: { confirmado_en: new Date() } });
-    await auditar(req, 'ARCHIVO_SUBIDO', { entidad: 'pedido_archivos', entidad_id: a.id, detalle: { pedido_id: id } });
+    // Con la fila del pedido bloqueada, dos confirmaciones simultáneas no rebasan el límite.
+    const categoria = categoriaArchivo(a.tipo_mime);
+    const cabe = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM pedidos WHERE id = ${id} FOR UPDATE`;
+      if ((await confirmadosDe(tx, id, categoria, a.id)) >= LIMITES_ARCHIVOS[categoria].maximo) {
+        await tx.pedido_archivos.update({ where: { id: a.id }, data: { activo: false } });
+        return false;
+      }
+      await tx.pedido_archivos.update({ where: { id: a.id }, data: { confirmado_en: new Date() } });
+      await auditar(req, 'ARCHIVO_SUBIDO', { entidad: 'pedido_archivos', entidad_id: a.id, detalle: { pedido_id: id } }, tx);
+      return true;
+    });
+    if (!cabe) throw limiteAlcanzado(categoria);
   }
   res.status(204).end();
 });

@@ -19,6 +19,8 @@ const esquema = z.object({
   AWS_REGION: z.string().default(''),
   S3_BUCKET: z.string().default(''),
   S3_URL_EXPIRES_SECONDS: z.coerce.number().int().positive().max(299).default(120),
+  // Pedidos que se pueden entregar en un mismo día (sin contar los cancelados).
+  ENTREGAS_POR_DIA: z.coerce.number().int().positive().default(20),
   ARCHIVO_MAX_MB: z.coerce.number().int().positive().default(25),
   // Los videos de referencia pesan más que un escaneo o una foto.
   VIDEO_MAX_MB: z.coerce.number().int().positive().default(200),
