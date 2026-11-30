@@ -43,7 +43,8 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `npx vite --port ${WEB} --strictPort`,
+      // --bypass-lock: Vite 8 no arranca si ya corre el servidor de desarrollo del proyecto (5173).
+      command: `npx vite --port ${WEB} --strictPort --bypass-lock`,
       url: ORIGEN,
       env: { VITE_PROXY_API: `http://127.0.0.1:${API}` },
       reuseExistingServer: false,

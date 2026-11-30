@@ -77,9 +77,16 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await expect(consultorio.getByLabel('Color', { exact: true })).toHaveCount(0);
   await consultorio.getByLabel('Tipo de trabajo').selectOption({ label: 'Corona de zirconia' });
   await consultorio.getByLabel('Paciente').fill('Mario López');
+  // Sin dientes ni prótesis total no se puede enviar; una prótesis total oculta el odontograma.
+  await consultorio.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(consultorio.getByText('Elige los dientes del trabajo o marca prótesis total.')).toBeVisible();
+  await consultorio.getByLabel('Prótesis total superior e inferior').check();
+  await expect(consultorio.getByRole('button', { name: 'Diente 11' })).toHaveCount(0);
+  await consultorio.getByLabel('Dientes específicos').check();
   await consultorio.getByRole('button', { name: 'Diente 11' }).click();
   await consultorio.getByRole('button', { name: 'Diente 21' }).click();
   await expect(consultorio.getByText('Elegidos: 11, 21.')).toBeVisible();
+  await expect(consultorio.getByLabel('Color', { exact: true }).locator('option')).toHaveCount(17); // 16 tonos VITA y "Elige"
   await consultorio.getByLabel('Color', { exact: true }).selectOption('A2');
   await consultorio.getByLabel('Material').selectOption('Zirconia multicapa');
   await consultorio.getByLabel('Indicaciones').fill('Margen subgingival. Entregar con modelo.');

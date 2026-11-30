@@ -16,8 +16,9 @@ Al 27-nov-2026, cada bloque en su rama `feature/*`, apiladas en este orden y sin
 8. `feature/reglas-pedido` (30-nov): piezas con odontograma FDI, color de una lista de 10
    según el tipo, material según el tipo, calendario de entrega con días hábiles y cupo de
    20 por día, y límite de archivos por pedido (5 imágenes, 1 video, 3 más).
+   Después: 16 colores VITA, feriados oficiales y prótesis total por arcada.
 
-Pruebas: 101 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
+Pruebas: 106 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
 entre consultorios en cada endpoint con autorización), 11 unitarias del frontend y 2 e2e.
 El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3-falso.js`).
 
@@ -74,12 +75,20 @@ El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3
   cada tipo base su color y materiales, y agrega Guarda oclusal y Modelo de estudio (sin
   color). El ADMIN los cambia en Catálogos → Configurar.
 - **Piezas:** dientes permanentes FDI (11 a 48) elegidos en un odontograma. La API recibe y
-  devuelve un arreglo; la columna sigue siendo texto ("11, 21").
-- **Color:** guía VITA A1, A2, A3, A3.5, A4, B1, B2, B3, C2, D2. Obligatorio si el tipo lo
-  pide; si no, se guarda vacío aunque llegue uno.
-- **Fecha de entrega:** obligatoria. Solo de lunes a viernes, y después de los 3 días
-  hábiles que siguen al ingreso (pedido del lunes → primera fecha el viernes). No considera
-  feriados. Al editar, los días se cuentan desde el ingreso del pedido.
+  devuelve un arreglo; la columna sigue siendo texto ("11, 21"). Obligatorias, salvo que sea
+  prótesis total.
+- **Prótesis total (30-nov, aprobado por el usuario):** columna nueva `pedidos.arcada_total`
+  (SUPERIOR, INFERIOR, AMBAS), migración `pedido_arcada_total`, con CHECK que impide piezas y
+  arcada a la vez. Si llegan las dos, gana la prótesis total.
+- **Color:** guía VITA completa (16): A1, A2, A3, A3.5, A4, B1, B2, B3, B4, C1, C2, C3, C4,
+  D2, D3, D4. Obligatorio si el tipo lo pide; si no, se guarda vacío aunque llegue uno.
+- **Fecha de entrega:** obligatoria. Solo días hábiles: lunes a viernes que no sean feriado
+  oficial. Quedan bloqueados los 3 días hábiles que siguen al ingreso (pedido del lunes →
+  primera fecha el viernes). Al editar, los días se cuentan desde el ingreso del pedido.
+- **Feriados:** los de descanso obligatorio de la LFT (art. 74), calculados para cualquier
+  año en `lib/fechas.js`: 1 ene, primer lunes de feb, tercer lunes de mar, 1 may, 16 sep,
+  tercer lunes de nov, 25 dic y 1 oct cada seis años (2030, 2036…). No incluye el día de
+  elecciones ni los tradicionales (Semana Santa, 2 nov, 12 dic).
 - **Cupo de entregas:** 20 por día (`ENTREGAS_POR_DIA`), sin contar cancelados. Para que dos
   pedidos simultáneos no rebasen el cupo, toda reserva de fecha toma primero un candado
   (`FOR UPDATE` sobre la fila RECIBIDO de `estados_pedido`). La agenda solo dice qué días
