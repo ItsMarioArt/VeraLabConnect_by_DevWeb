@@ -11,9 +11,12 @@ Al 27-nov-2026, cada bloque en su rama `feature/*`, apiladas en este orden y sin
 5. `feature/pedidos`: pedidos, estados, entrega con movimientos, archivos en S3, notificaciones.
 6. `feature/finanzas`: movimientos manuales, anular y reemplazar, dashboard.
 7. `feature/frontend`: todas las pantallas, pruebas unitarias y recorrido e2e con Playwright.
+   Después (30-nov): paleta azul, conexión a MySQL tras reinicio, y archivos de referencia
+   (fotos y video, cada uno con comentario) desde el alta del pedido.
 
-Pruebas: 82 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
-entre consultorios en cada endpoint con autorización), 4 unitarias del frontend y 2 e2e.
+Pruebas: 84 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
+entre consultorios en cada endpoint con autorización), 7 unitarias del frontend y 2 e2e.
+El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3-falso.js`).
 
 ## Pendiente
 
@@ -24,6 +27,8 @@ entre consultorios en cada endpoint con autorización), 4 unitarias del frontend
   real no se ha probado.
 - **Producción:** usuario de MySQL solo con permisos de la app (sin `ALL ON *.*`),
   `TRUST_PROXY=1` detrás de Nginx, `APP_ORIGIN` con la IP pública en https.
+- **CSP en Nginx:** si se agrega una política de contenido, `connect-src` debe incluir el
+  bucket de S3, o el navegador no podrá subir archivos.
 - **Limpieza periódica** de sesiones vencidas y de archivos sin confirmar (hoy solo se acumulan).
 - **Revisión de QA** de cada rama y PR a `develop` (1 aprobación).
 
@@ -45,7 +50,13 @@ entre consultorios en cada endpoint con autorización), 4 unitarias del frontend
 - **Privacidad:** el consultorio nunca recibe `costo_produccion`. Un recurso de otro
   consultorio responde 404, no 403, para no revelar que existe.
 - **Archivos:** el navegador sube directo a S3; tipo y tamaño van firmados en la URL;
-  el servidor confirma con `HeadObject`. Máximo 25 MB; PDF, imagen, STL, PLY, OBJ, DCM, ZIP.
+  el servidor confirma con `HeadObject`. PDF, imagen, video (MP4, MOV, WEBM), STL, PLY, OBJ,
+  DCM, ZIP. Máximo 25 MB, y 200 MB para video (`ARCHIVO_MAX_MB`, `VIDEO_MAX_MB`).
+- **Comentario por archivo (30-nov, aprobado por el usuario):** columna nueva
+  `pedido_archivos.comentario` VARCHAR(500) NULL, migración `archivo_comentario`. Se escribe
+  al subir y no se edita después.
+- **Archivos en el alta:** se eligen en el formulario y se suben al crear el pedido. Si alguno
+  falla, el pedido queda enviado y el detalle dice cuáles volver a adjuntar.
 - **Ramas:** se apilaron sobre `feature/estructura-inicial` porque `develop` aún no la tiene.
 - **Desarrollo en Windows:** MySQL de desarrollo aparte en el puerto 3308 (el 3306 es de
   MySQL80 y el 3307 de MariaDB, ambos ya existentes en el equipo).

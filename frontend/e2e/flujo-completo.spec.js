@@ -5,6 +5,9 @@ const captura = async (pagina, nombre) => {
   if (process.env.CAPTURAS) await pagina.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true });
 };
 
+// PNG de 1×1 píxel: basta para que el navegador muestre la miniatura.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPv/HwAFhQKA0RvlZQAAAABJRU5ErkJggg==', 'base64');
+
 async function entrar(pagina, email, contrasena) {
   await pagina.goto('/acceso');
   await pagina.getByLabel('Correo').fill(email);
@@ -64,14 +67,37 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await consultorio.getByLabel('Piezas').fill('11, 21');
   await consultorio.getByLabel('Color').fill('A2');
   await consultorio.getByLabel('Indicaciones').fill('Margen subgingival. Entregar con modelo.');
+
+  // Archivos de referencia con su comentario, enviados junto con el pedido.
+  await consultorio.getByLabel('Elegir archivos').setInputFiles([
+    { name: 'sonrisa.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'habla.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(60_000, 7) },
+    { name: 'sobra.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') },
+    { name: 'instalador.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
+  ]);
+  await expect(consultorio.getByRole('alert')).toContainText('instalador.exe: no se aceptan archivos .exe');
+  const elegido = (nombre) => consultorio.getByRole('listitem').filter({ hasText: nombre });
+  await elegido('sonrisa.png').getByLabel('Comentario sobre este archivo').fill('Color de referencia en los centrales.');
+  await elegido('habla.mp4').getByLabel('Comentario sobre este archivo').fill('Fíjense en la línea de la sonrisa al hablar.');
+  await elegido('sobra.pdf').getByRole('button', { name: 'Quitar sobra.pdf' }).click();
+  await expect(elegido('sobra.pdf')).toHaveCount(0);
+  await captura(consultorio, '05a-nuevo-con-archivos');
+
   await consultorio.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(consultorio.getByRole('heading', { name: 'Mario López' })).toBeVisible();
+  await expect(consultorio.getByText(/Pedido VL-\d+ enviado\. Se adjuntaron 2 archivos\./)).toBeVisible();
+  const archivos = consultorio.getByRole('region', { name: 'Archivos' });
+  await expect(archivos.getByText('sonrisa.png')).toBeVisible();
+  await expect(archivos.getByText('Color de referencia en los centrales.')).toBeVisible();
+  await expect(archivos.getByText('habla.mp4')).toBeVisible();
+  await expect(archivos.getByText('sobra.pdf')).toHaveCount(0);
   await expect(consultorio.getByText('Costo de producción')).toHaveCount(0);
   await captura(consultorio, '05-pedido-consultorio');
 
   // ---- ADMIN: ve el aviso, asigna precios y avanza hasta entregar.
   await admin.getByRole('link', { name: 'Pedidos', exact: true }).click();
   await admin.getByRole('cell', { name: 'Mario López' }).click();
+  await expect(admin.getByText('Fíjense en la línea de la sonrisa al hablar.')).toBeVisible();
   await admin.getByLabel('Precio de venta').fill('2450.50');
   await admin.getByLabel('Costo de producción').fill('900');
   await admin.getByRole('button', { name: 'Guardar precios' }).click();

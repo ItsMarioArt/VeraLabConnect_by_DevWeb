@@ -10,6 +10,15 @@ if (!BD?.endsWith('_e2e')) throw new Error('Define E2E_DATABASE_URL (base termin
 const API = 3100;
 const WEB = 5174;
 const ORIGEN = `http://localhost:${WEB}`;
+const S3 = 4569;
+// El backend firma URLs contra el S3 falso; con un host IP el SDK usa estilo ruta.
+const S3_FALSO = {
+  S3_BUCKET: 'veralab-e2e',
+  AWS_REGION: 'us-east-1',
+  AWS_ACCESS_KEY_ID: 'e2e',
+  AWS_SECRET_ACCESS_KEY: 'e2e',
+  AWS_ENDPOINT_URL_S3: `http://127.0.0.1:${S3}`,
+};
 
 export default defineConfig({
   testDir: 'e2e',
@@ -21,10 +30,16 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      command: 'node e2e/s3-falso.js',
+      url: `http://127.0.0.1:${S3}/salud`,
+      env: { PUERTO_S3: String(S3) },
+      reuseExistingServer: false,
+    },
+    {
       command: 'node src/server.js',
       cwd: '../backend',
       url: `http://127.0.0.1:${API}/api/salud`,
-      env: { DATABASE_URL: BD, PORT: String(API), APP_ORIGIN: ORIGEN, LOG_LEVEL: 'warn', NODE_ENV: 'development' },
+      env: { DATABASE_URL: BD, PORT: String(API), APP_ORIGIN: ORIGEN, LOG_LEVEL: 'warn', NODE_ENV: 'development', ...S3_FALSO },
       reuseExistingServer: false,
     },
     {
