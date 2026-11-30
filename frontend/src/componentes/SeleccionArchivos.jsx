@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, ProgressBar } from 'react-bootstrap';
 import { tamano } from '../formato.js';
-import { ACEPTA, esImagen, esVideo, FORMATOS, MAX_COMENTARIO, MAX_MB, MAX_VIDEO_MB, motivoRechazo, tipoDe } from './subida.js';
+import { ACEPTA, esImagen, esVideo, FORMATOS, MAX_COMENTARIO, MAX_MB, MAX_VIDEO_MB, motivoRechazo, repartirPorLimite, tipoDe } from './subida.js';
 
 let ultimaClave = 0;
 const nuevoElemento = (archivo) => ({
@@ -24,7 +24,7 @@ function etiquetaTipo(tipo) {
  * Archivos elegidos para subir, cada uno con su comentario. Quien la usa guarda la lista
  * (`seleccion`) y decide cuándo subirla; `progreso` es { clave, pct } del que va subiendo.
  */
-export function SeleccionArchivos({ id, etiqueta, seleccion, alCambiar, deshabilitado, progreso }) {
+export function SeleccionArchivos({ id, etiqueta, seleccion, alCambiar, deshabilitado, progreso, existentes = [] }) {
   const entrada = useRef(null);
   const [rechazados, setRechazados] = useState([]);
 
@@ -37,16 +37,19 @@ export function SeleccionArchivos({ id, etiqueta, seleccion, alCambiar, deshabil
   }, [seleccion]);
   useEffect(() => () => previa.current.forEach(liberar), []);
 
+  // `existentes`: tipos MIME de los archivos que el pedido ya tiene; cuentan para el límite.
   const agregar = (lista) => {
-    const nuevos = [];
+    const validos = [];
     const malos = [];
     for (const archivo of lista) {
       const motivo = motivoRechazo(archivo);
       if (motivo) malos.push(`${archivo.name}: ${motivo}.`);
-      else nuevos.push(nuevoElemento(archivo));
+      else validos.push(archivo);
     }
+    const { caben, sobran } = repartirPorLimite(validos, [...existentes, ...seleccion.map((e) => tipoDe(e.archivo))]);
+    for (const { archivo, motivo } of sobran) malos.push(`${archivo.name}: ${motivo}.`);
     setRechazados(malos);
-    if (nuevos.length) alCambiar([...seleccion, ...nuevos]);
+    if (caben.length) alCambiar([...seleccion, ...caben.map(nuevoElemento)]);
     if (entrada.current) entrada.current.value = '';
   };
   const cambiarComentario = (clave, comentario) => alCambiar(seleccion.map((e) => (e.clave === clave ? { ...e, comentario } : e)));

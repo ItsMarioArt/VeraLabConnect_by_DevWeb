@@ -63,7 +63,15 @@ export function Archivos({ pedido, usuario, cerrado, alCambiar }) {
       <ErrorAlerta error={subida.error ?? descarga.error ?? quitar.error} />
       {!cerrado && (
         <>
-          <SeleccionArchivos id="archivos" etiqueta="Adjuntar archivos" seleccion={seleccion} alCambiar={setSeleccion} deshabilitado={subida.isPending} progreso={progreso} />
+          <SeleccionArchivos
+            id="archivos"
+            etiqueta="Adjuntar archivos"
+            seleccion={seleccion}
+            alCambiar={setSeleccion}
+            deshabilitado={subida.isPending}
+            progreso={progreso}
+            existentes={pedido.archivos.map((a) => a.tipo_mime)}
+          />
           {seleccion.length > 0 && (
             <Button className="mt-3" disabled={subida.isPending} onClick={() => subida.mutate(seleccion)}>
               {subida.isPending ? 'Subiendo…' : `Subir ${cuantosArchivos(seleccion.length)}`}
