@@ -22,7 +22,7 @@ const esquema = (pideConsultorio) =>
 const VACIO = { consultorio_id: '', tipo_protesis_id: '', paciente: '', piezas: '', color: '', material: '', fecha_entrega_solicitada: '', indicaciones: '' };
 
 /** Formulario de alta y de edición. `alGuardar(cuerpo, setError)` recibe el cuerpo listo para la API. */
-export function FormularioPedido({ inicial, edicion = false, alGuardar, guardando, error, alCancelar }) {
+export function FormularioPedido({ inicial, edicion = false, alGuardar, guardando, textoGuardando = 'Guardando…', error, alCancelar, extra }) {
   const { data: usuario } = useSesion();
   const pideConsultorio = esAdmin(usuario) && !edicion;
   const form = useFormulario(esquema(pideConsultorio), { ...VACIO, ...inicial });
@@ -85,8 +85,9 @@ export function FormularioPedido({ inicial, edicion = false, alGuardar, guardand
         <Col md={4}>{texto('fecha_entrega_solicitada', 'Entrega solicitada', { type: 'date' })}</Col>
         <Col xs={12}>{texto('indicaciones', 'Indicaciones', { as: 'textarea', rows: 4 })}</Col>
       </Row>
+      {extra}
       <div className="d-flex gap-2 mt-4">
-        <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : edicion ? 'Guardar cambios' : 'Enviar pedido'}</Button>
+        <Button type="submit" disabled={guardando}>{guardando ? textoGuardando : edicion ? 'Guardar cambios' : 'Enviar pedido'}</Button>
         {alCancelar && <Button variant="outline-secondary" onClick={alCancelar}>Cancelar</Button>}
       </div>
     </Form>

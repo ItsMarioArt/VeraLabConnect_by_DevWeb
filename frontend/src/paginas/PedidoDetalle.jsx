@@ -7,7 +7,7 @@ import { ErrorAlerta } from '../componentes/ErrorAlerta.jsx';
 import { errorDelServidor } from '../componentes/formulario.js';
 import { FormularioPedido } from '../componentes/FormularioPedido.jsx';
 import { GuiaEstadosGrande } from '../componentes/GuiaEstados.jsx';
-import { Archivos } from '../componentes/Archivos.jsx';
+import { Archivos, cuantosArchivos } from '../componentes/Archivos.jsx';
 import { dinero, fechaHora, fechaSolo } from '../formato.js';
 import { esAdmin, useSesion } from '../sesion.js';
 
@@ -20,9 +20,35 @@ const SIGUIENTES = {
 };
 const NOMBRES = { EN_DISENO: 'En diseño', EN_FABRICACION: 'En fabricación', TERMINADO: 'Terminado', ENTREGADO: 'Entregado' };
 
+/** Resultado de crear el pedido y subir sus archivos, al llegar desde Nuevo pedido. */
+function AvisoDeAlta({ llegada }) {
+  if (!llegada?.aviso) return null;
+  const { aviso, subidos = 0, fallidos = [] } = llegada;
+  if (fallidos.length) {
+    return (
+      <Alert variant="warning">
+        {aviso} {subidos > 0 && `Se adjuntaron ${cuantosArchivos(subidos)}. `}
+        {fallidos.length === 1
+          ? 'Este archivo no se pudo subir; vuelve a adjuntarlo en Archivos:'
+          : 'Estos archivos no se pudieron subir; vuelve a adjuntarlos en Archivos:'}
+        <ul className="mb-0">
+          {fallidos.map((f) => (
+            <li key={f.nombre}>{f.nombre}: {f.mensaje}</li>
+          ))}
+        </ul>
+      </Alert>
+    );
+  }
+  return (
+    <Alert variant="success">
+      {aviso} {subidos > 0 ? `Se adjuntaron ${cuantosArchivos(subidos)}.` : 'Puedes adjuntar archivos cuando quieras.'}
+    </Alert>
+  );
+}
+
 export function PedidoDetalle() {
   const { id } = useParams();
-  const aviso = useLocation().state?.aviso;
+  const llegada = useLocation().state;
   const { data: usuario } = useSesion();
   const admin = esAdmin(usuario);
   const cliente = useQueryClient();
@@ -70,7 +96,7 @@ export function PedidoDetalle() {
           </div>
         )}
       </div>
-      {aviso && <Alert variant="success">{aviso} Ahora puedes adjuntar sus archivos.</Alert>}
+      <AvisoDeAlta llegada={llegada} />
 
       <section className="panel mb-4" aria-labelledby="titulo-avance">
         <h2 id="titulo-avance" className="visually-hidden">Avance</h2>
