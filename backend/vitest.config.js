@@ -23,6 +23,9 @@ export default defineConfig({
       TEST_DATABASE_URL: url,
       APP_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'silent',
+      // Las pruebas simulan el almacenamiento; nunca usan el S3 local ni uno real del .env.
+      S3_BUCKET: '',
+      AWS_ENDPOINT_URL_S3: '',
     },
   },
 });

@@ -24,6 +24,11 @@ const esquema = z.object({
   ARCHIVO_MAX_MB: z.coerce.number().int().positive().default(25),
   // Los videos de referencia pesan más que un escaneo o una foto.
   VIDEO_MAX_MB: z.coerce.number().int().positive().default(200),
+  // Solo en desarrollo: apunta el SDK al S3 local (scripts/s3-local.js). El SDK lo lee solo.
+  AWS_ENDPOINT_URL_S3: z.string().optional(),
+}).refine((c) => !(c.NODE_ENV === 'production' && c.AWS_ENDPOINT_URL_S3), {
+  message: 'AWS_ENDPOINT_URL_S3 es solo para desarrollo; en producción se usa el S3 real.',
+  path: ['AWS_ENDPOINT_URL_S3'],
 });
 
 const resultado = esquema.safeParse(process.env);

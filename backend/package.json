@@ -14,7 +14,10 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "s3:local": "node scripts/s3-local.js",
+    "db:demo": "node scripts/datos-demo.js",
+    "limpieza": "node scripts/limpieza.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
