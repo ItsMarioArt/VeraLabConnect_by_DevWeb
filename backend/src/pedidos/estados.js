@@ -1,6 +1,6 @@
 import { prisma } from '../db.js';
 import { ErrorApp, noEncontrado } from '../lib/errores.js';
-import { notificarConsultorio } from '../notificaciones/servicio.js';
+import { notificarAdmins, notificarConsultorio } from '../notificaciones/servicio.js';
 import { auditar } from '../lib/auditoria.js';
 
 export const ESTADOS = ['RECIBIDO', 'EN_DISENO', 'EN_FABRICACION', 'TERMINADO', 'ENTREGADO', 'CANCELADO'];
@@ -84,6 +84,14 @@ export async function cambiarEstado(req, pedidoId, nuevo, { comentario, motivo, 
       mensaje: `El pedido ${folio(pedido.id)} (${pedido.paciente}) pasó a ${NOMBRES_ESTADO[nuevo]}.`,
       excepto: req.usuario.id,
     });
+    // Si cancela el propio consultorio, el laboratorio debe enterarse (y del motivo).
+    if (nuevo === 'CANCELADO' && req.usuario.rol === 'CONSULTORIO') {
+      await notificarAdmins(tx, {
+        pedido_id: pedido.id,
+        tipo: 'PEDIDO_CANCELADO',
+        mensaje: `El consultorio canceló el pedido ${folio(pedido.id)} (${pedido.paciente}). Motivo: ${motivo}`,
+      });
+    }
     await auditar(req, 'PEDIDO_CAMBIO_ESTADO', { entidad: 'pedidos', entidad_id: pedido.id, detalle: { de: actual, a: nuevo } }, tx);
     return { de: actual, a: nuevo };
   });
