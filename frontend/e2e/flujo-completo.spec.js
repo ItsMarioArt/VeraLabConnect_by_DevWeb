@@ -5,6 +5,17 @@ const captura = async (pagina, nombre) => {
   if (process.env.CAPTURAS) await pagina.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true, animations: 'disabled' });
 };
 
+// Con E2E_PRODUCCION=1 (build + CSP de Nginx), cualquier bloqueo de la CSP hace fallar la prueba.
+const bloqueosCsp = [];
+async function vigilarCsp(contexto) {
+  await contexto.exposeFunction('reportarCsp', (texto) => bloqueosCsp.push(texto));
+  await contexto.addInitScript(() =>
+    document.addEventListener('securitypolicyviolation', (e) => window.reportarCsp(`${e.violatedDirective}: ${e.blockedURI}`)),
+  );
+  return contexto.newPage();
+}
+test.afterEach(() => expect(bloqueosCsp).toEqual([]));
+
 // PNG de 1×1 píxel: basta para que el navegador muestre la miniatura.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPv/HwAFhQKA0RvlZQAAAABJRU5ErkJggg==', 'base64');
 
@@ -26,7 +37,11 @@ async function crearContrasena(pagina, temporal, nueva) {
 
 test('del alta de un consultorio a la entrega de su pedido y el resumen financiero', async ({ browser }) => {
   // ---- ADMIN: primer acceso con contraseña temporal.
-  const admin = await (await browser.newContext()).newPage();
+  const admin = await vigilarCsp(await browser.newContext());
+  if (process.env.E2E_PRODUCCION === '1') {
+    const inicio = await admin.request.get('/');
+    expect(inicio.headers()['content-security-policy']).toContain("default-src 'self'");
+  }
   await entrar(admin, 'admin@e2e.mx', 'mala-contrasena');
   await expect(admin.getByRole('alert')).toContainText('No se pudo iniciar sesión');
   await captura(admin, '01-acceso-error');
@@ -65,7 +80,7 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await configurar.getByRole('button', { name: 'Cancelar' }).click();
 
   // ---- CONSULTORIO: crea su contraseña y envía un pedido.
-  const consultorio = await (await browser.newContext()).newPage();
+  const consultorio = await vigilarCsp(await browser.newContext());
   await entrar(consultorio, 'paula@sonrisa.mx', temporal);
   await crearContrasena(consultorio, temporal, 'sonrisa segura 2026');
   await expect(consultorio.getByRole('link', { name: 'Movimientos' })).toHaveCount(0); // sin menú financiero
