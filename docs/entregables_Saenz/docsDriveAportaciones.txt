@@ -1,0 +1,11 @@
+SAENZ OLVERA ANDREA - Git username "AndreaGF1318"
+
+Documentos realizados del proyecto:
+
+- EstudioFactibilidad_v1.0
+- OrganigramaEquipo_v1.0
+- EDT-WBS_v1.0
+- PlanGestionConfiguracion_v1
+- InformeDeRevisiónDelDiseño_v1.0
+
+Link a carpeta global en Drive: https://drive.google.com/drive/folders/1XXz38ACzF91gEETFr9Hl77loyCIz8d4R?usp=sharing
