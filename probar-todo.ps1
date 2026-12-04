@@ -35,6 +35,7 @@ Invoke-Paso 'Backend: API y base de datos (Vitest + Supertest)' 'backend' 'npm t
 Invoke-Paso 'Frontend: pruebas unitarias (Vitest)' 'frontend' 'npm test'
 Invoke-Paso 'Frontend: compilación de producción' 'frontend' 'npm run build'
 Invoke-Paso 'Recorrido en navegador (Playwright)' 'frontend' 'npm run test:e2e'
+Invoke-Paso 'Recorrido con build de producción y CSP de Nginx' 'frontend' 'npm run test:e2e:produccion'
 
 Write-Host "`n=== Resumen ===" -ForegroundColor Cyan
 $resultados | Format-Table -AutoSize

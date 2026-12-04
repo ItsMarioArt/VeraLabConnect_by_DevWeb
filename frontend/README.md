@@ -21,6 +21,8 @@ sesión (`SameSite=Strict`) funciona. En producción, Nginx debe hacer lo mismo.
 | `npm run build` | Compila a `dist/` |
 | `npm test` | Pruebas unitarias (Vitest) |
 | `npm run test:e2e` | Recorrido completo en Chromium con Playwright |
+| `npm run test:e2e:produccion` | El mismo recorrido contra el build de producción con la CSP de Nginx |
+| `npm run capturas:manual` | Capturas para `docs/manuales` (con `npm run dev` encendido y datos demo) |
 
 `test:e2e` necesita `E2E_DATABASE_URL` en `backend/.env` (una base terminada en `_e2e`,
 que se reinicia en cada corrida) y levanta su propio backend (3100) y frontend (5174).

@@ -17,24 +17,22 @@ Al 27-nov-2026, cada bloque en su rama `feature/*`, apiladas en este orden y sin
    según el tipo, material según el tipo, calendario de entrega con días hábiles y cupo de
    20 por día, y límite de archivos por pedido (5 imágenes, 1 video, 3 más).
    Después: 16 colores VITA, feriados oficiales y prótesis total por arcada.
+9. `feature/pruebas-y-manuales` (2-dic): S3 local, datos demo, limpieza diaria, batería
+   `probar-todo.ps1`, plan de pruebas, manuales con capturas, archivos de despliegue
+   (`deploy/`) y guía de AWS (`docs/despliegue-aws.md`).
 
-Pruebas: 106 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
+Pruebas: 109 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
 entre consultorios en cada endpoint con autorización), 11 unitarias del frontend y 2 e2e.
 El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3-falso.js`).
 
 ## Pendiente
 
-- **Despliegue:** `deploy.sh`, configuración de Nginx (servir `dist/`, proxy de `/api`,
-  certificado Let's Encrypt para IP) y PM2. No existe todavía.
-- **S3 real:** crear el bucket privado y su política de CORS (permitir `PUT` y `GET` desde el
-  origen de la app), y un rol IAM para la EC2. Las pruebas usan un S3 simulado; la subida
-  real no se ha probado.
-- **Producción:** usuario de MySQL solo con permisos de la app (sin `ALL ON *.*`),
-  `TRUST_PROXY=1` detrás de Nginx, `APP_ORIGIN` con la IP pública en https.
-- **CSP en Nginx:** si se agrega una política de contenido, `connect-src` debe incluir el
-  bucket de S3, o el navegador no podrá subir archivos.
-- **Limpieza periódica** de sesiones vencidas y de archivos sin confirmar (hoy solo se acumulan).
-- **Revisión de QA** de cada rama y PR a `develop` (1 aprobación).
+- **Llevar el código a `main`:** PR de cada rama a `develop` con aprobación de QA, y de
+  `develop` a `main`. `deploy.sh` solo publica `main`.
+- **Ejecutar la guía de AWS** (`docs/despliegue-aws.md`): EC2, IP elástica, rol de IAM,
+  bucket, MySQL, Nginx con certificado para IP, PM2 y cron. Los archivos ya están en `deploy/`;
+  falta hacerlo en la cuenta de AWS del equipo.
+- **QA y UAT** con `docs/plan-pruebas.md` y los manuales de `docs/manuales/`.
 
 ## Decisiones
 
@@ -96,3 +94,13 @@ El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3
 - **Límite de archivos por pedido:** 5 imágenes, 1 video y 3 de lo demás (radiografías,
   escaneos STL, PDF, ZIP), contando los que se agreguen después. Se hace cumplir al confirmar
   la subida, con la fila del pedido bloqueada; quitar un archivo libera su lugar.
+- **Despliegue (2-dic):** tres usuarios de MySQL (app solo DML, migraciones con permisos de
+  esquema, respaldos de solo lectura). La API usa S3 con un rol de IAM, sin llaves en el
+  servidor. Respaldo diario con `mysqldump` a `s3://<bucket>/respaldos/`, que se borran a los
+  30 días. Certificado de Let's Encrypt para la IP con el perfil `shortlived` (6 días,
+  renovación automática de Certbot).
+- **CSP:** sin `unsafe-eval`; por eso Zod corre en modo `jitless` (`frontend/src/zod.js`).
+  `style-src` permite `unsafe-inline` por los estilos en línea de React-Bootstrap y Recharts.
+  La misma política de `deploy/nginx/cabeceras.conf` se prueba en local con el build de
+  producción.
+- **Avisos:** cuando un consultorio cancela, el laboratorio recibe un aviso con el motivo.

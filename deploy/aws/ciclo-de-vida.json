@@ -1,0 +1,16 @@
+{
+  "Rules": [
+    {
+      "ID": "respaldos-30-dias",
+      "Filter": { "Prefix": "respaldos/" },
+      "Status": "Enabled",
+      "Expiration": { "Days": 30 }
+    },
+    {
+      "ID": "subidas-incompletas",
+      "Filter": {},
+      "Status": "Enabled",
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+    }
+  ]
+}

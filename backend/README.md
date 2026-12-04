@@ -25,6 +25,9 @@ express-rate-limit y pino. Pruebas con Vitest y Supertest.
 | `npm run db:migrate` | Crea y aplica migraciones en desarrollo |
 | `npm run db:deploy` | Aplica migraciones en producción |
 | `npm run db:seed` | Catálogos y primer ADMIN (idempotente) |
+| `npm run db:demo` | Datos de demostración: 3 consultorios, 18 pedidos, 3 meses de movimientos (solo bases `*_dev`) |
+| `npm run s3:local` | S3 local en `127.0.0.1:4569` que guarda en disco (ver `.env.example`) |
+| `npm run limpieza` | Borra sesiones vencidas y descarta subidas abandonadas (en el servidor, con cron) |
 
 `npm test` pasa por `scripts/vitest.js`: en Windows, si la terminal abre la carpeta como
 `c:\...`, Vitest carga dos copias de sí mismo y falla con "failed to find the runner".
