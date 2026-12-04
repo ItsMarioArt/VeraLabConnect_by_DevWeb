@@ -2,28 +2,38 @@
 
 ## Hecho
 
-Al 27-nov-2026, cada bloque en su rama `feature/*`, apiladas en este orden y sin push:
+Cada bloque en su rama `feature/VLC-<clave>-<tema>`, apiladas en este orden (cada una parte de
+la anterior), para integrarse a `develop` por PR en el mismo orden:
 
-1. `feature/estructura-inicial`: carpetas, `package.json`, `.env.example`, README.
-2. `feature/modelo-datos`: 12 tablas, migración inicial con CHECK, siembra, MySQL de desarrollo.
-3. `feature/autenticacion`: login con bloqueo, sesiones opacas, contraseña temporal, protecciones.
-4. `feature/administracion`: consultorios, usuarios, reseteo de contraseñas, catálogos.
-5. `feature/pedidos`: pedidos, estados, entrega con movimientos, archivos en S3, notificaciones.
-6. `feature/finanzas`: movimientos manuales, anular y reemplazar, dashboard.
-7. `feature/frontend`: todas las pantallas, pruebas unitarias y recorrido e2e con Playwright.
-   Después (30-nov): paleta azul, conexión a MySQL tras reinicio, y archivos de referencia
-   (fotos y video, cada uno con comentario) desde el alta del pedido.
-8. `feature/reglas-pedido` (30-nov): piezas con odontograma FDI, color de una lista de 10
-   según el tipo, material según el tipo, calendario de entrega con días hábiles y cupo de
-   20 por día, y límite de archivos por pedido (5 imágenes, 1 video, 3 más).
-   Después: 16 colores VITA, feriados oficiales y prótesis total por arcada.
-9. `feature/pruebas-y-manuales` (2-dic): S3 local, datos demo, limpieza diaria, batería
-   `probar-todo.ps1`, plan de pruebas, manuales con capturas, archivos de despliegue
-   (`deploy/`) y guía de AWS (`docs/despliegue-aws.md`).
+1. `feature/VLC-5-estructura-base` (27-nov): carpetas, `package.json`, `.env.example`, README.
+2. `feature/VLC-5-modelo-datos` (27-nov): 12 tablas, migración inicial con CHECK, siembra,
+   MySQL de desarrollo.
+3. `feature/VLC-24-autenticacion` (27-nov): login con bloqueo, sesiones opacas, contraseña
+   temporal, protecciones.
+4. `feature/VLC-24-administracion` (27-nov): consultorios, usuarios, reseteo de contraseñas,
+   catálogos.
+5. `feature/VLC-26-pedidos` (27-nov): pedidos, estados, entrega con movimientos, archivos en S3,
+   avisos.
+6. `feature/VLC-29-finanzas` (27-nov): movimientos, anular y reemplazar, resumen financiero.
+7. `feature/VLC-25-interfaz` (27 y 30-nov): todas las pantallas, pruebas unitarias y recorrido
+   e2e; conexión a MySQL tras reinicio y paleta azul.
+8. `feature/VLC-26-archivos-referencia` (30-nov): fotos y video con comentario desde el alta.
+9. `feature/VLC-26-reglas-pedido` (30-nov): odontograma FDI o prótesis total, 16 colores VITA,
+   material por tipo, calendario con días hábiles, feriados y cupo de 20 por día, y límite de
+   archivos (5 imágenes, 1 video, 3 más).
+10. `feature/VLC-6-pruebas-y-manuales` (2-dic): S3 local, datos demo, limpieza diaria,
+    `probar-todo.ps1`, plan de pruebas y manuales con capturas.
+11. `feature/VLC-34-despliegue-aws` (2-dic): archivos de `deploy/` y guía de AWS.
+12. `feature/VLC-5-documentacion` (2-dic): README, CHANGELOG, arquitectura y plantilla de PR.
+
+El 2-dic se reescribió la historia de las ramas 1 a 11 para cumplir la revisión de la docente:
+clave de Jira en ramas y commits, y commits divididos por funcionalidad. El contenido de cada
+rama es idéntico al anterior; se conservan autor, fecha original y coautoría.
 
 Pruebas: 109 del backend (Vitest + Supertest, base real `_test`, incluido el acceso cruzado
-entre consultorios en cada endpoint con autorización), 11 unitarias del frontend y 2 e2e.
-El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3-falso.js`).
+entre consultorios en cada endpoint con autorización), 11 unitarias del frontend y 2 e2e
+(con el servidor de desarrollo y con el build de producción y la CSP de Nginx), con un S3
+local (`backend/scripts/s3-local.js`).
 
 ## Pendiente
 
@@ -59,7 +69,8 @@ El e2e sube archivos de punta a punta contra un S3 falso local (`frontend/e2e/s3
   al subir y no se edita después.
 - **Archivos en el alta:** se eligen en el formulario y se suben al crear el pedido. Si alguno
   falla, el pedido queda enviado y el detalle dice cuáles volver a adjuntar.
-- **Ramas:** se apilaron sobre `feature/estructura-inicial` porque `develop` aún no la tiene.
+- **Ramas:** apiladas, cada una sobre la anterior, porque dependen entre sí; se integran a
+  `develop` en orden y con *merge commit* para conservar los commits.
 - **Desarrollo en Windows:** MySQL de desarrollo aparte en el puerto 3308 (el 3306 es de
   MySQL80 y el 3307 de MariaDB, ambos ya existentes en el equipo).
 - **Paleta (30-nov, a petición del usuario):** principal `#458CB2`, fondo blanco perla
