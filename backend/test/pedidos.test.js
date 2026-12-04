@@ -171,6 +171,15 @@ describe('reglas de estado', () => {
     expect(historial.at(-1)).toMatchObject({ estado_anterior: { clave: 'RECIBIDO' }, estado_nuevo: { clave: 'CANCELADO' }, comentario: 'El paciente no regresó' });
   });
 
+  it('si cancela el consultorio, el laboratorio recibe un aviso con el motivo', async () => {
+    const { admin, a, tipo } = await escenario();
+    const p = await crearPedido(a.c, tipo);
+    await a.c.post(`/api/pedidos/${p.id}/cancelar`).send({ motivo: 'El paciente no regresó' });
+    const { notificaciones } = (await admin.c.get('/api/notificaciones')).body;
+    expect(notificaciones[0]).toMatchObject({ tipo: 'PEDIDO_CANCELADO', pedido_id: p.id });
+    expect(notificaciones[0].mensaje).toContain('Motivo: El paciente no regresó');
+  });
+
   it('solo avanza; no retrocede ni se salta TERMINADO para entregar', async () => {
     const { admin, a, tipo } = await escenario();
     const p = await crearPedido(a.c, tipo);

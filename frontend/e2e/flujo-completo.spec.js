@@ -122,6 +122,14 @@ test('del alta de un consultorio a la entrega de su pedido y el resumen financie
   await expect(archivos.getByText('Color de referencia en los centrales.')).toBeVisible();
   await expect(archivos.getByText('habla.mp4')).toBeVisible();
   await expect(archivos.getByText('sobra.pdf')).toHaveCount(0);
+  // La descarga sale del almacenamiento con el nombre original y el mismo contenido.
+  const [descarga] = await Promise.all([
+    consultorio.waitForEvent('download'),
+    archivos.getByRole('listitem').filter({ hasText: 'sonrisa.png' }).getByRole('button', { name: 'Descargar' }).click(),
+  ]);
+  expect(descarga.suggestedFilename()).toBe('sonrisa.png');
+  const { readFile } = await import('node:fs/promises');
+  expect(Buffer.compare(await readFile(await descarga.path()), PNG)).toBe(0);
   const datos = consultorio.getByRole('region', { name: 'Datos del trabajo' });
   await expect(datos.getByText('11, 21')).toBeVisible();
   await expect(datos.getByText('Zirconia multicapa')).toBeVisible();

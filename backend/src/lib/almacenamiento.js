@@ -1,4 +1,4 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from '../config.js';
 import { ErrorApp } from './errores.js';
@@ -40,4 +40,9 @@ export async function tamanoObjeto(key) {
     if (e?.$metadata?.httpStatusCode === 404 || e?.name === 'NotFound') return null;
     throw e;
   }
+}
+
+/** Borra el objeto de S3. Si ya no existe, no pasa nada. */
+export async function borrarObjeto(key) {
+  await s3().send(new DeleteObjectCommand({ Bucket: config.S3_BUCKET, Key: key }));
 }
