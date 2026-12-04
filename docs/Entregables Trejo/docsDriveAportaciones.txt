@@ -1,0 +1,11 @@
+Mariana Trejo Escobar- Git username "Mariana23590218"
+
+Documentos realizados del proyecto:
+
+E5_F2_Solicitud de cambio de Cronograma
+E5_F2_PlanDeCalidad_v1.0
+E5_F3_ERS/DRF: Especificación Requerimientos v1.0
+E5_F2_PresupuetoPlanCostos_v1.0
+E5_F4_Modelo Relacional MySQL 3FN & Diccionario Datos v1.0
+
+Link a carpeta global en Drive: https://drive.google.com/drive/folders/1XXz38ACzF91gEETFr9Hl77loyCIz8d4R?usp=sharing
