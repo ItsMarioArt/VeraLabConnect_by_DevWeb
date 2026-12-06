@@ -1,0 +1,226 @@
+/* VeraLab Connect. Paleta: azul principal, blanco perla y detalles en azul marino. */
+:root {
+  --perla: #f8f6f1;
+  --linea: #e4e1d8;
+  --tinta: #1d2733;
+  --tinta-suave: #5b6573;
+  --principal: #458cb2;
+  --principal-oscuro: #3a7799;
+  --principal-claro: #eaf2f7;
+  --marino: #1b4476;
+  --blanco: #ffffff;
+  --exito: #2f7a52;
+  --peligro: #b3261e;
+
+  --bs-body-font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --bs-body-font-size: 1rem;
+  --bs-body-line-height: 1.5;
+  --bs-body-color: var(--tinta);
+  --bs-body-bg: var(--perla);
+  --bs-border-color: var(--linea);
+  --bs-primary: #458cb2;
+  --bs-primary-rgb: 69, 140, 178;
+  --bs-link-color: var(--marino);
+  --bs-link-color-rgb: 27, 68, 118;
+  --bs-link-hover-color: var(--principal-oscuro);
+  --bs-link-hover-color-rgb: 58, 119, 153;
+  --bs-border-radius: 0.375rem;
+  --bs-focus-ring-color: rgba(69, 140, 178, 0.35);
+}
+
+h1, .h1 { color: var(--marino); font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
+h2, .h2 { font-size: 1.25rem; font-weight: 700; }
+h3, .h3 { font-size: 1.05rem; font-weight: 700; }
+
+.btn-primary {
+  --bs-btn-bg: var(--principal);
+  --bs-btn-border-color: var(--principal);
+  --bs-btn-hover-bg: var(--principal-oscuro);
+  --bs-btn-hover-border-color: var(--principal-oscuro);
+  --bs-btn-active-bg: var(--principal-oscuro);
+  --bs-btn-active-border-color: var(--principal-oscuro);
+  --bs-btn-disabled-bg: var(--principal);
+  --bs-btn-disabled-border-color: var(--principal);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--principal);
+  --bs-btn-border-color: var(--principal);
+  --bs-btn-hover-bg: var(--principal);
+  --bs-btn-hover-border-color: var(--principal);
+  --bs-btn-active-bg: var(--principal-oscuro);
+}
+/* Componentes de Bootstrap que traen su azul compilado. */
+.pagination { --bs-pagination-color: var(--marino); --bs-pagination-active-bg: var(--principal); --bs-pagination-active-border-color: var(--principal); --bs-pagination-focus-box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color); }
+.form-check-input:checked { background-color: var(--principal); border-color: var(--principal); }
+.form-check-input:focus { border-color: var(--principal); box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color); }
+.progress { --bs-progress-bar-bg: var(--principal); }
+.dropdown-menu { --bs-dropdown-link-active-bg: var(--principal); }
+.form-control:focus, .form-select:focus, .btn:focus-visible {
+  border-color: var(--principal);
+  box-shadow: 0 0 0 0.2rem var(--bs-focus-ring-color);
+}
+:focus-visible { outline: 2px solid var(--principal); outline-offset: 2px; }
+
+.cifra { font-variant-numeric: tabular-nums; }
+.texto-suave { color: var(--tinta-suave); }
+
+/* ---- Estructura: barra lateral fija y contenido alineado a la izquierda. */
+/* El fondo del marco pinta la columna lateral completa aunque la página sea más alta que la ventana. */
+.marco { display: grid; grid-template-columns: 15rem 1fr; min-height: 100vh; background: linear-gradient(to right, var(--marino) 15rem, var(--perla) 15rem); }
+.lateral {
+  background: var(--marino);
+  color: #e6edf5;
+  padding: 1.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.marca { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1rem; white-space: nowrap; color: var(--blanco); text-decoration: none; }
+.marca svg { width: 1.6rem; height: 1.6rem; }
+.lateral nav { display: flex; flex-direction: column; gap: 0.15rem; }
+.lateral nav .grupo { color: #a9bdd6; font-size: 0.85rem; margin: 1rem 0 0.25rem 0.75rem; }
+.lateral nav a {
+  color: #dbe5f0;
+  text-decoration: none;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--bs-border-radius);
+}
+.lateral nav a:hover { background: rgba(255, 255, 255, 0.07); color: var(--blanco); }
+.lateral nav a.active { background: var(--principal); color: var(--blanco); }
+.lateral .pie { margin-top: auto; font-size: 0.9rem; color: #c9d6e6; }
+.lateral .pie button { color: #e6edf5; padding: 0; }
+
+.contenido { padding: 2rem clamp(1rem, 3vw, 2.5rem) 3rem; max-width: 78rem; width: 100%; }
+.encabezado { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.encabezado h1 { margin: 0; }
+.encabezado p { margin: 0.25rem 0 0; color: var(--tinta-suave); }
+
+.panel { background: var(--blanco); border: 1px solid var(--linea); border-radius: 0.5rem; padding: 1.25rem; }
+.tabla-vl { background: var(--blanco); border: 1px solid var(--linea); border-radius: 0.5rem; overflow: hidden; }
+.tabla-vl table { margin: 0; }
+.tabla-vl th { font-weight: 700; font-size: 0.9rem; color: var(--tinta-suave); background: #f2efe8; border-bottom-width: 1px; }
+.tabla-vl td, .tabla-vl th { padding: 0.7rem 1rem; vertical-align: middle; }
+.tabla-vl tbody tr.fila-enlace { cursor: pointer; }
+.tabla-vl tbody tr.fila-enlace:hover td { background: var(--principal-claro); }
+
+.vacio { text-align: left; padding: 2.5rem 1.5rem; color: var(--tinta-suave); }
+.vacio strong { display: block; color: var(--marino); font-size: 1.1rem; margin-bottom: 0.25rem; }
+
+/* ---- Guía de colorimetría: cada estado es una muestra con forma de diente.
+   Las alcanzadas se rellenan de azul claro a azul marino. */
+.guia { display: flex; gap: 0.3rem; align-items: flex-end; }
+.guia .muestra {
+  width: 0.9rem;
+  height: 1.25rem;
+  border: 1.5px solid #b8c4cf;
+  border-radius: 45% 45% 30% 30% / 35% 35% 65% 65%;
+  background: var(--blanco);
+  flex: none;
+}
+.guia .muestra.hecha { border-color: transparent; }
+.guia .muestra.hecha[data-paso="1"] { background: #d6e6f0; }
+.guia .muestra.hecha[data-paso="2"] { background: #a9cadc; }
+.guia .muestra.hecha[data-paso="3"] { background: #77abc8; }
+.guia .muestra.hecha[data-paso="4"] { background: var(--principal); }
+.guia .muestra.hecha[data-paso="5"] { background: var(--marino); }
+.guia .muestra.actual { box-shadow: 0 0 0 2px var(--perla), 0 0 0 3.5px var(--marino); }
+.guia.cancelada .muestra { border-style: dashed; background: transparent; }
+.guia.cancelada .muestra.hecha { background: #ecc9c6; border: none; }
+
+.guia-grande { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+.guia-grande .paso { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.guia-grande .muestra { width: 2.4rem; height: 3.2rem; border-width: 2px; }
+.guia-grande .nombre { font-weight: 700; font-size: 0.95rem; }
+.guia-grande .cuando { font-size: 0.85rem; color: var(--tinta-suave); }
+.guia-grande .pendiente .nombre { color: var(--tinta-suave); font-weight: 400; }
+
+.estado-texto { font-weight: 700; }
+.estado-texto.CANCELADO { color: var(--peligro); }
+.estado-texto.ENTREGADO { color: var(--marino); }
+
+/* ---- Pantalla de acceso: el diente de la marca grande, al lado del formulario. */
+.acceso { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem); }
+.acceso .lado {
+  background: var(--marino);
+  color: #e6edf5;
+  padding: clamp(2rem, 6vw, 5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.acceso .lado h1 { font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.1; color: var(--blanco); max-width: 14ch; }
+.acceso .lado p { max-width: 38ch; color: #c9d6e6; }
+.acceso .formulario { padding: clamp(2rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: center; background: var(--perla); }
+
+.campana { position: relative; }
+.campana .punto {
+  position: absolute; top: -0.2rem; right: -0.35rem;
+  min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem;
+  border-radius: 1rem; background: var(--principal); color: var(--blanco);
+  font-size: 0.75rem; line-height: 1.15rem; text-align: center;
+}
+.lista-avisos { max-height: 22rem; overflow-y: auto; }
+.lista-avisos .aviso { padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--linea); font-size: 0.95rem; }
+.lista-avisos .aviso.nueva { background: var(--principal-claro); }
+
+.dato dt { font-size: 0.85rem; color: var(--tinta-suave); font-weight: 400; }
+.dato dd { margin-bottom: 0.75rem; }
+
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+.cifras .panel strong { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.cifras .panel span { color: var(--tinta-suave); }
+.cifras .utilidad { border-color: var(--principal); border-width: 2px; }
+
+@media (max-width: 900px) {
+  .marco { grid-template-columns: 1fr; background: var(--perla); }
+  .lateral { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 0.75rem 1rem; gap: 0.75rem; }
+  .lateral nav { flex-direction: row; flex-wrap: wrap; }
+  .lateral nav .grupo { display: none; }
+  .lateral .pie { margin: 0 0 0 auto; }
+  .acceso { grid-template-columns: 1fr; }
+  .acceso .lado { min-height: auto; }
+  .guia-grande { grid-template-columns: repeat(5, minmax(3rem, 1fr)); }
+  .guia-grande .cuando { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ---- Archivos elegidos antes de subir: miniatura (o tipo), nombre y comentario. */
+.archivos-referencia { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--linea); }
+.archivos-referencia legend { font-size: 1.05rem; font-weight: 700; color: var(--marino); margin-bottom: 0.25rem; }
+.seleccion-archivos { display: flex; flex-direction: column; gap: 0.75rem; }
+.seleccion-archivos li { display: flex; gap: 0.85rem; align-items: flex-start; padding: 0.75rem; border: 1px solid var(--linea); border-radius: 0.5rem; background: var(--perla); }
+.seleccion-archivos .cuerpo { flex: 1; min-width: 0; }
+.miniatura { width: 4rem; height: 4rem; flex: none; border-radius: 0.375rem; object-fit: cover; background: var(--blanco); border: 1px solid var(--linea); }
+.miniatura.tipo { display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; color: var(--marino); background: var(--principal-claro); border-color: transparent; }
+.comentario-archivo { margin: 0.35rem 0 0; padding-left: 0.6rem; border-left: 3px solid var(--principal); white-space: pre-line; font-size: 0.95rem; }
+
+/* ---- Odontograma (piezas FDI): dos arcadas, cada una partida por la línea media. */
+.dientes { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.75rem; border: 1px solid var(--linea); border-radius: 0.5rem; background: var(--blanco); overflow-x: auto; }
+.dientes.is-invalid, .calendario.is-invalid { border-color: var(--peligro); }
+.arcada { display: flex; align-items: center; gap: 0.75rem; min-width: 38rem; }
+.nombre-arcada { width: 4.5rem; flex: none; font-size: 0.85rem; color: var(--tinta-suave); }
+.fila-dientes { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+.fila-dientes .mitad { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.2rem; padding: 0 0.4rem; }
+.fila-dientes .mitad + .mitad { border-left: 2px solid var(--marino); }
+.diente { height: 2.1rem; border: 1px solid var(--linea); border-radius: 0.375rem; background: var(--perla); color: var(--tinta); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.diente:hover { border-color: var(--principal); }
+.diente[aria-pressed="true"] { background: var(--marino); border-color: var(--marino); color: var(--blanco); font-weight: 700; }
+
+/* ---- Calendario de entrega: los días que se pueden elegir llevan fondo; los demás, no. */
+.calendario { padding: 0.75rem; border: 1px solid var(--linea); border-radius: 0.5rem; background: var(--blanco); max-width: 22rem; }
+.calendario th { text-align: center; font-size: 0.8rem; font-weight: 400; color: var(--tinta-suave); padding-bottom: 0.25rem; }
+.calendario td { text-align: center; padding: 0.1rem; }
+.calendario .dia { width: 2.3rem; height: 2.3rem; border: 0; border-radius: 50%; background: transparent; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.calendario .dia:disabled { color: #a6adb6; }
+.calendario .dia:not(:disabled) { background: var(--principal-claro); color: var(--marino); font-weight: 700; }
+.calendario .dia:not(:disabled):hover { background: #d2e3ee; }
+.calendario .dia.lleno { text-decoration: line-through; }
+.calendario .dia.feriado { color: var(--peligro); opacity: 0.7; }
+.calendario .dia.elegido { background: var(--marino); color: var(--blanco); }
+.calendario .dia[aria-current="date"] { box-shadow: inset 0 0 0 1.5px var(--tinta-suave); }

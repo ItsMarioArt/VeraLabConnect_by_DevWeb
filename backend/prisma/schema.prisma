@@ -1,0 +1,269 @@
+// Modelo de datos de VeraLab Connect (12 tablas). Ver docs/modelo-datos.md.
+// Reglas: dinero en DECIMAL(12,2), IDs autoincrementales, bajas lógicas,
+// fechas en UTC. Nombres de tablas y columnas en snake_case, igual que en la BD.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  runtime             = "nodejs"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum rol_usuario {
+  ADMIN
+  CONSULTORIO
+}
+
+enum arcada {
+  SUPERIOR
+  INFERIOR
+  AMBAS
+}
+
+enum tipo_movimiento {
+  INGRESO
+  COSTO_PRODUCCION
+  GASTO
+}
+
+model consultorios {
+  id             Int       @id @default(autoincrement())
+  nombre         String    @unique @db.VarChar(150)
+  responsable    String?   @db.VarChar(150)
+  telefono       String?   @db.VarChar(30)
+  email          String?   @db.VarChar(190)
+  direccion      String?   @db.VarChar(255)
+  activo         Boolean   @default(true)
+  creado_en      DateTime  @default(now()) @db.DateTime(3)
+  actualizado_en DateTime  @updatedAt @db.DateTime(3)
+
+  usuarios usuarios[]
+  pedidos  pedidos[]
+}
+
+model usuarios {
+  id                      Int         @id @default(autoincrement())
+  consultorio_id          Int?
+  rol                     rol_usuario
+  nombre                  String      @db.VarChar(150)
+  email                   String      @unique @db.VarChar(190)
+  password_hash           String      @db.VarChar(255)
+  debe_cambiar_contrasena Boolean     @default(true)
+  intentos_fallidos       Int         @default(0)
+  bloqueado_hasta         DateTime?   @db.DateTime(3)
+  ultimo_acceso           DateTime?   @db.DateTime(3)
+  activo                  Boolean     @default(true)
+  creado_en               DateTime    @default(now()) @db.DateTime(3)
+  actualizado_en          DateTime    @updatedAt @db.DateTime(3)
+
+  consultorio           consultorios?              @relation(fields: [consultorio_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sesiones              sesiones[]
+  pedidos_creados       pedidos[]
+  cambios_estado        pedido_historial_estados[]
+  archivos_subidos      pedido_archivos[]
+  movimientos           movimientos_financieros[]  @relation("movimiento_registrado_por")
+  movimientos_anulados  movimientos_financieros[]  @relation("movimiento_anulado_por")
+  notificaciones        notificaciones[]
+  eventos               auditoria_eventos[]
+
+  @@index([consultorio_id])
+}
+
+// El token de sesión es opaco: aquí solo se guarda su SHA-256, nunca el token.
+model sesiones {
+  id          Int       @id @default(autoincrement())
+  usuario_id  Int
+  token_hash  String    @unique @db.Char(64)
+  creado_en   DateTime  @default(now()) @db.DateTime(3)
+  ultimo_uso  DateTime  @db.DateTime(3)
+  expira_en   DateTime  @db.DateTime(3)
+  revocada_en DateTime? @db.DateTime(3)
+  ip          String?   @db.VarChar(45)
+  user_agent  String?   @db.VarChar(255)
+
+  usuario usuarios @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([usuario_id])
+}
+
+model tipos_protesis {
+  id             Int      @id @default(autoincrement())
+  nombre         String   @unique @db.VarChar(120)
+  descripcion    String?  @db.VarChar(255)
+  // Si el pedido de este tipo lleva color (guía VITA). Si no, el color queda vacío.
+  requiere_color Boolean  @default(false)
+  // Materiales que se ofrecen para este tipo: arreglo JSON de textos. Vacío: sin material.
+  materiales     Json
+  activo         Boolean  @default(true)
+  creado_en      DateTime @default(now()) @db.DateTime(3)
+  actualizado_en DateTime @updatedAt @db.DateTime(3)
+
+  pedidos pedidos[]
+}
+
+// Catálogo fijo: RECIBIDO, EN_DISENO, EN_FABRICACION, TERMINADO, ENTREGADO, CANCELADO.
+model estados_pedido {
+  id       Int     @id @default(autoincrement())
+  clave    String  @unique @db.VarChar(30)
+  nombre   String  @db.VarChar(60)
+  orden    Int
+  es_final Boolean @default(false)
+
+  pedidos           pedidos[]
+  historial_desde   pedido_historial_estados[] @relation("historial_estado_anterior")
+  historial_hacia   pedido_historial_estados[] @relation("historial_estado_nuevo")
+}
+
+model pedidos {
+  id                       Int       @id @default(autoincrement())
+  consultorio_id           Int
+  creado_por_id            Int
+  tipo_protesis_id         Int
+  estado_id                Int
+  paciente                 String    @db.VarChar(150)
+  piezas                   String?   @db.VarChar(100)
+  // Prótesis total: qué arcada. Si tiene valor, el pedido no lleva piezas.
+  arcada_total             arcada?
+  color                    String?   @db.VarChar(50)
+  material                 String?   @db.VarChar(100)
+  indicaciones             String?   @db.Text
+  fecha_entrega_solicitada DateTime? @db.Date
+  precio_venta             Decimal?  @db.Decimal(12, 2)
+  costo_produccion         Decimal?  @db.Decimal(12, 2)
+  entregado_en             DateTime? @db.DateTime(3)
+  cancelado_en             DateTime? @db.DateTime(3)
+  motivo_cancelacion       String?   @db.VarChar(255)
+  creado_en                DateTime  @default(now()) @db.DateTime(3)
+  actualizado_en           DateTime  @updatedAt @db.DateTime(3)
+
+  consultorio   consultorios              @relation(fields: [consultorio_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  creado_por    usuarios                  @relation(fields: [creado_por_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tipo_protesis tipos_protesis            @relation(fields: [tipo_protesis_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  estado        estados_pedido            @relation(fields: [estado_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  historial     pedido_historial_estados[]
+  archivos      pedido_archivos[]
+  movimientos   movimientos_financieros[]
+  notificaciones notificaciones[]
+
+  @@index([consultorio_id, estado_id])
+  @@index([estado_id])
+  @@index([creado_en])
+  @@index([fecha_entrega_solicitada])
+}
+
+// Solo inserción: ninguna parte del código actualiza ni borra filas de esta tabla.
+model pedido_historial_estados {
+  id                 Int      @id @default(autoincrement())
+  pedido_id          Int
+  estado_anterior_id Int?
+  estado_nuevo_id    Int
+  usuario_id         Int
+  comentario         String?  @db.VarChar(500)
+  creado_en          DateTime @default(now()) @db.DateTime(3)
+
+  pedido          pedidos         @relation(fields: [pedido_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  estado_anterior estados_pedido? @relation("historial_estado_anterior", fields: [estado_anterior_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  estado_nuevo    estados_pedido  @relation("historial_estado_nuevo", fields: [estado_nuevo_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario         usuarios        @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([pedido_id, creado_en])
+}
+
+// confirmado_en queda vacío hasta que el navegador termina de subir el archivo a S3.
+model pedido_archivos {
+  id              Int       @id @default(autoincrement())
+  pedido_id       Int
+  subido_por_id   Int
+  nombre_original String    @db.VarChar(255)
+  s3_key          String    @unique @db.VarChar(512)
+  tipo_mime       String    @db.VarChar(100)
+  tamano_bytes    Int
+  comentario      String?   @db.VarChar(500)
+  confirmado_en   DateTime? @db.DateTime(3)
+  activo          Boolean   @default(true)
+  creado_en       DateTime  @default(now()) @db.DateTime(3)
+
+  pedido     pedidos  @relation(fields: [pedido_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subido_por usuarios @relation(fields: [subido_por_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([pedido_id])
+}
+
+model categorias_movimiento {
+  id         Int             @id @default(autoincrement())
+  nombre     String          @unique @db.VarChar(120)
+  tipo       tipo_movimiento
+  es_sistema Boolean         @default(false)
+  activo     Boolean         @default(true)
+  creado_en  DateTime        @default(now()) @db.DateTime(3)
+
+  movimientos movimientos_financieros[]
+}
+
+// vigente es TRUE mientras el movimiento cuenta y NULL cuando se anula. Así el índice
+// único (pedido_id, tipo, vigente) permite un solo INGRESO y un solo COSTO_PRODUCCION
+// vigentes por pedido, y aun así se puede anular uno y crear su reemplazo.
+model movimientos_financieros {
+  id               Int             @id @default(autoincrement())
+  tipo             tipo_movimiento
+  categoria_id     Int
+  pedido_id        Int?
+  monto            Decimal         @db.Decimal(12, 2)
+  concepto         String          @db.VarChar(255)
+  fecha            DateTime        @db.DateTime(3)
+  registrado_por_id Int
+  vigente          Boolean?        @default(true)
+  anulado_en       DateTime?       @db.DateTime(3)
+  anulado_por_id   Int?
+  motivo_anulacion String?         @db.VarChar(255)
+  reemplaza_a_id   Int?            @unique
+  creado_en        DateTime        @default(now()) @db.DateTime(3)
+
+  categoria      categorias_movimiento    @relation(fields: [categoria_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pedido         pedidos?                 @relation(fields: [pedido_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  registrado_por usuarios                 @relation("movimiento_registrado_por", fields: [registrado_por_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  anulado_por    usuarios?                @relation("movimiento_anulado_por", fields: [anulado_por_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reemplaza_a    movimientos_financieros? @relation("reemplazo", fields: [reemplaza_a_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reemplazado_por movimientos_financieros? @relation("reemplazo")
+
+  @@unique([pedido_id, tipo, vigente])
+  @@index([fecha])
+  @@index([categoria_id])
+}
+
+model notificaciones {
+  id         Int       @id @default(autoincrement())
+  usuario_id Int
+  pedido_id  Int?
+  tipo       String    @db.VarChar(50)
+  mensaje    String    @db.VarChar(255)
+  leida_en   DateTime? @db.DateTime(3)
+  creado_en  DateTime  @default(now()) @db.DateTime(3)
+
+  usuario usuarios @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pedido  pedidos? @relation(fields: [pedido_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([usuario_id, leida_en])
+}
+
+model auditoria_eventos {
+  id         Int       @id @default(autoincrement())
+  usuario_id Int?
+  accion     String    @db.VarChar(60)
+  entidad    String?   @db.VarChar(60)
+  entidad_id Int?
+  detalle    Json?
+  ip         String?   @db.VarChar(45)
+  creado_en  DateTime  @default(now()) @db.DateTime(3)
+
+  usuario usuarios? @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([creado_en])
+  @@index([entidad, entidad_id])
+  @@index([usuario_id])
+}
