@@ -4,9 +4,9 @@ Los cambios importantes de VeraLab Connect, por versión. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen
 [Versionado Semántico](https://semver.org/lang/es/). Entre paréntesis, la clave de Jira.
 
-## [Sin publicar]
+## [1.0.0] - 2026-12-06
 
-Lo que se publicará como **v1.0.0** al integrar `develop` en `main`.
+Primera entrega: todo lo integrado en `develop` pasa a `main`.
 
 ### Agregado
 
@@ -30,8 +30,12 @@ Lo que se publicará como **v1.0.0** al integrar `develop` en `main`.
 - Manuales del consultorio y del laboratorio con capturas (VLC-35).
 - Archivos y guía de despliegue en AWS EC2 con Nginx, PM2, certificado de Let's Encrypt para la
   IP y respaldo diario a S3 (VLC-34).
+- Referencias a la documentación del proyecto en Drive, agregadas por cada integrante en
+  carpetas dentro de `docs/`.
 
 ### Corregido
 
 - La API no podía conectarse a MySQL después de reiniciarlo (VLC-5).
 - El laboratorio no recibía aviso cuando un consultorio cancelaba un pedido (VLC-27).
+
+[1.0.0]: https://github.com/ItsMarioArt/VeraLabConnect_by_DevWeb/releases/tag/v1.0.0
