@@ -1,0 +1,13 @@
+LORENA GUADALUPE GRANADOS CEJA - Git username "loreluuuu"
+
+Documentos realizados del proyecto:
+
+- Descripción del sistema
+- Justificación del modelo
+- Plan de comunicación
+- Informe de revisión del diseño
+- Estimación de esfuerzo y tamaño
+- Plan de gestión de configuración
+- Plan de gestión de recursos humanos
+
+Link a carpeta global en Drive: https://drive.google.com/drive/folders/1XXz38ACzF91gEETFr9Hl77loyCIz8d4R?usp=sharing
