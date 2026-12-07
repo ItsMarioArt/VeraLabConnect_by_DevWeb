@@ -92,6 +92,9 @@ Con los datos de demostración, todas las cuentas usan la contraseña `demo-vera
 | `ana@hernandez.demo.mx` | Consultorio: Consultorio Dra. Hernández |
 | `luis@integral.demo.mx` | Consultorio: Ortodoncia Integral del Bajío |
 
+En el servidor, los mismos datos se cargan con `npm run db:demo -- --servidor` (en `backend/`).
+Ahí la contraseña es aleatoria y se muestra una sola vez, porque la app está en una IP pública.
+
 ## Pruebas
 
 ```powershell

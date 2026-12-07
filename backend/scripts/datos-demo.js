@@ -4,24 +4,30 @@
 // Los pedidos se crean y avanzan con la API (en el mismo proceso), así que cumplen las mismas
 // reglas que en la app. Solo después se mueven al pasado las fechas de los entregados, para
 // que el resumen financiero tenga varios meses.
-// Solo corre contra una base cuyo nombre termina en _dev, y no se repite si ya hay datos demo.
-import request from 'supertest';
+// No se repite si ya hay datos demo.
+//
+// En desarrollo (base *_dev) todas las cuentas usan la contraseña fija CONTRASENA_DEMO.
+// En el servidor hay que pedirlo a propósito: npm run db:demo -- --servidor. Ahí la contraseña
+// es aleatoria y se muestra una sola vez, porque la app está en una IP pública.
 
 // Sin el registro de cada petición: se fija antes de cargar la configuración.
 process.env.LOG_LEVEL ??= 'warn';
 const { crearApp } = await import('../src/app.js');
 const { config } = await import('../src/config.js');
 const { prisma } = await import('../src/db.js');
-const { hashContrasena } = await import('../src/lib/contrasenas.js');
+const { generarContrasenaTemporal, hashContrasena } = await import('../src/lib/contrasenas.js');
 const { diaLocal, inicioDelDia, sumarDias, sumarDiasHabiles } = await import('../src/lib/fechas.js');
 
 export const CONTRASENA_DEMO = 'demo-veralab-2026';
 
+const SERVIDOR = process.argv.includes('--servidor');
 const base = new URL(config.DATABASE_URL).pathname.slice(1);
-if (config.esProduccion || !base.endsWith('_dev')) {
-  console.error(`Los datos de demostración solo se cargan en una base de desarrollo (*_dev); esta es "${base}".`);
+if ((config.esProduccion || !base.endsWith('_dev')) && !SERVIDOR) {
+  console.error(`La base "${base}" no es de desarrollo (*_dev). Para cargar los datos de demostración en el servidor,
+ejecuta: npm run db:demo -- --servidor`);
   process.exit(1);
 }
+const CONTRASENA = SERVIDOR ? generarContrasenaTemporal() : CONTRASENA_DEMO;
 
 const CONSULTORIOS = [
   { nombre: 'Clínica Dental Sonrisa', responsable: 'Dra. Paula Ríos', telefono: '442 123 4567', usuario: ['Paula Ríos', 'paula@sonrisa.demo.mx'] },
@@ -54,20 +60,29 @@ const PEDIDOS = [
 ];
 const ORDEN = ['RECIBIDO', 'EN_DISENO', 'EN_FABRICACION', 'TERMINADO', 'ENTREGADO'];
 
-/** Inicia sesión y devuelve un cliente que manda la cookie a mano (es Secure y aquí no hay HTTPS). */
-async function sesion(app, email) {
-  const entrada = await request(app).post('/api/auth/login').set('Origin', config.APP_ORIGIN).send({ email, contrasena: CONTRASENA_DEMO });
+/**
+ * Inicia sesión contra la app (encendida en un puerto temporal de 127.0.0.1) y devuelve un
+ * cliente que manda la cookie a mano: es Secure y aquí no hay HTTPS.
+ */
+async function sesion(raiz, email) {
+  const peticion = (metodo, url, cuerpo, cookie) =>
+    fetch(raiz + url, {
+      method: metodo,
+      headers: { Origin: config.APP_ORIGIN, 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      ...(cuerpo !== undefined ? { body: JSON.stringify(cuerpo) } : {}),
+    });
+  const entrada = await peticion('POST', '/api/auth/login', { email, contrasena: CONTRASENA });
   if (entrada.status !== 200) throw new Error(`No se pudo entrar como ${email}: ${entrada.status}`);
-  const cookie = entrada.headers['set-cookie'].find((x) => x.startsWith('vl_sesion=')).split(';')[0];
+  const cookie = entrada.headers.getSetCookie().find((x) => x.startsWith('vl_sesion=')).split(';')[0];
 
   const pedir = async (metodo, url, cuerpo) => {
-    let r = request(app)[metodo](url).set('Origin', config.APP_ORIGIN).set('Cookie', cookie);
-    r = metodo === 'get' ? r.query(cuerpo ?? {}) : r.send(cuerpo ?? {});
-    const res = await r;
-    if (res.status >= 300) throw new Error(`${metodo.toUpperCase()} ${url} → ${res.status}: ${JSON.stringify(res.body)}`);
-    return res.body;
+    const ruta = metodo === 'GET' && cuerpo ? `${url}?${new URLSearchParams(cuerpo)}` : url;
+    const res = await peticion(metodo, ruta, metodo === 'GET' ? undefined : (cuerpo ?? {}), cookie);
+    const datos = res.status === 204 ? null : await res.json();
+    if (res.status >= 300) throw new Error(`${metodo} ${url} → ${res.status}: ${JSON.stringify(datos)}`);
+    return datos;
   };
-  return { get: (u, q) => pedir('get', u, q), post: (u, c) => pedir('post', u, c), patch: (u, c) => pedir('patch', u, c) };
+  return { get: (u, q) => pedir('GET', u, q), post: (u, c) => pedir('POST', u, c), patch: (u, c) => pedir('PATCH', u, c) };
 }
 
 /** Un día hábil del mes que quedó `meses` atrás, cerca del día indicado. */
@@ -82,17 +97,31 @@ async function main() {
     console.log('Los datos de demostración ya están cargados; no se repiten.');
     return;
   }
-  const hash = await hashContrasena(CONTRASENA_DEMO);
+  const hash = await hashContrasena(CONTRASENA);
   await prisma.usuarios.create({ data: { rol: 'ADMIN', nombre: ADMIN[0], email: ADMIN[1], password_hash: hash, debe_cambiar_contrasena: false } });
   for (const { usuario, ...datos } of CONSULTORIOS) {
     const creado = await prisma.consultorios.create({ data: datos });
     await prisma.usuarios.create({ data: { rol: 'CONSULTORIO', consultorio_id: creado.id, nombre: usuario[0], email: usuario[1], password_hash: hash, debe_cambiar_contrasena: false } });
   }
 
-  const app = crearApp({ limiteLoginPorIp: 100, limiteGeneralPorMinuto: 100_000 });
-  const admin = await sesion(app, ADMIN[1]);
+  const servidor = crearApp({ limiteLoginPorIp: 100, limiteGeneralPorMinuto: 100_000 }).listen(0, '127.0.0.1');
+  await new Promise((listo) => servidor.once('listening', listo));
+  const raiz = `http://127.0.0.1:${servidor.address().port}`;
+  try {
+    await cargar(raiz);
+  } finally {
+    servidor.close();
+  }
+  console.log(`Datos de demostración cargados: ${CONSULTORIOS.length} consultorios, ${PEDIDOS.length} pedidos y movimientos de tres meses.
+Contraseña de todos los usuarios demo${SERVIDOR ? ' (se muestra solo esta vez; guárdala)' : ''}: ${CONTRASENA}
+  ADMIN        ${ADMIN[1]}
+${CONSULTORIOS.map((c) => `  CONSULTORIO  ${c.usuario[1]}  (${c.nombre})`).join('\n')}`);
+}
+
+async function cargar(raiz) {
+  const admin = await sesion(raiz, ADMIN[1]);
   const consultorios = [];
-  for (const c of CONSULTORIOS) consultorios.push(await sesion(app, c.usuario[1]));
+  for (const c of CONSULTORIOS) consultorios.push(await sesion(raiz, c.usuario[1]));
   const tipos = new Map((await admin.get('/api/tipos-protesis')).tipos.map((t) => [t.nombre, t]));
   const { minima } = await admin.get('/api/pedidos/agenda', { desde: diaLocal(), hasta: sumarDias(diaLocal(), 30) });
 
@@ -138,11 +167,6 @@ async function main() {
     await manual('GASTO', 'Materiales', String(1100 + meses * 120), 'Bloques de zirconia y yeso', diaDeHaceMeses(meses, 15));
   }
   await manual('INGRESO', 'Otros ingresos', '1200', 'Curso de fotografía dental', diaDeHaceMeses(1, 20));
-
-  console.log(`Datos de demostración cargados: ${CONSULTORIOS.length} consultorios, ${PEDIDOS.length} pedidos y movimientos de tres meses.
-Contraseña de todos los usuarios demo: ${CONTRASENA_DEMO}
-  ADMIN        ${ADMIN[1]}
-${CONSULTORIOS.map((c) => `  CONSULTORIO  ${c.usuario[1]}  (${c.nombre})`).join('\n')}`);
 }
 
 try {
